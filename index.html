@@ -1,0 +1,3658 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Pharma Decoder（藥物解碼）— 致敬 Card Decoder 的臨床藥學推理猜謎遊戲，透過系統、藥理機轉、給藥途徑與半衰期四大維度解碼目標藥物。" />
+  <title>Pharma Decoder — 藥物解碼終端</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1726' stroke='%2338bdf8' stroke-width='2'/%3E%3Cpath d='M9 16h14M16 9v14' stroke='%2338bdf8' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    /* =====================================================================
+       DESIGN SYSTEM — DARK CLINICAL TERMINAL
+       ===================================================================== */
+    :root {
+      --bg-base: #0a1019;
+      --bg-elevated: #0f1726;
+      --bg-surface: #141f31;
+      --bg-surface-hover: #1a2840;
+      --bg-input: #0c1420;
+
+      --border-subtle: rgba(148, 163, 184, 0.14);
+      --border-default: rgba(148, 163, 184, 0.22);
+      --border-strong: rgba(148, 163, 184, 0.36);
+
+      --text-primary: #e8eff8;
+      --text-secondary: #a3b3c6;
+      --text-muted: #6c7f96;
+
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --accent-border: rgba(56, 189, 248, 0.45);
+      --accent-text: #7dd3fc;
+
+      /* Status Palette (LOCKED / EXCLUDED / HINT) */
+      --locked-bg: rgba(16, 185, 129, 0.16);
+      --locked-border: rgba(16, 185, 129, 0.52);
+      --locked-text: #6ee7b7;
+      --locked-solid: #10b981;
+
+      --excluded-bg: rgba(244, 63, 94, 0.11);
+      --excluded-border: rgba(244, 63, 94, 0.38);
+      --excluded-text: #fda4af;
+      --excluded-solid: #f43f5e;
+
+      --hint-bg: rgba(245, 158, 11, 0.14);
+      --hint-border: rgba(245, 158, 11, 0.50);
+      --hint-text: #fcd34d;
+      --hint-solid: #f59e0b;
+
+      --font-sans: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-panel: 0 12px 36px rgba(0, 0, 0, 0.35);
+      --shadow-dropdown: 0 18px 42px rgba(2, 6, 14, 0.72);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      color-scheme: dark;
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -15%, rgba(56, 189, 248, 0.09), transparent 70%),
+        radial-gradient(ellipse 60% 40% at 100% 100%, rgba(16, 185, 129, 0.05), transparent 65%);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .app-shell {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px 16px 56px;
+    }
+
+    /* =====================================================================
+       HEADER BAR
+       ===================================================================== */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(145deg, #16263d, #0f1928);
+      border: 1px solid var(--accent-border);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .mode-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .mode-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .mode-btn.active {
+      background: var(--bg-surface-hover);
+      color: var(--accent-text);
+      box-shadow: inset 0 0 0 1px var(--accent-border);
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-default);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: var(--bg-surface);
+    }
+
+    /* =====================================================================
+       DECODER CONSOLE (LETTER SLOTS + ENERGY + CLINICAL TAG + HINTS)
+       ===================================================================== */
+    .decoder-panel {
+      background: linear-gradient(180deg, rgba(20, 31, 49, 0.96), rgba(15, 23, 38, 0.98));
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-panel);
+      margin-bottom: 16px;
+    }
+
+    .decoder-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .session-id {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .status-dot.won { background: var(--locked-solid); }
+    .status-dot.lost { background: var(--excluded-solid); }
+
+    .attempt-meter {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .meter-label {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .meter-label strong {
+      color: var(--text-primary);
+    }
+
+    .meter-pips {
+      display: flex;
+      gap: 4px;
+    }
+
+    .pip {
+      width: 14px;
+      height: 7px;
+      border-radius: 2px;
+      background: rgba(148, 163, 184, 0.18);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+
+    .pip.used {
+      background: rgba(244, 63, 94, 0.45);
+      border-color: var(--excluded-border);
+    }
+
+    .pip.won {
+      background: var(--locked-solid);
+      border-color: var(--locked-border);
+    }
+
+    /* Letter Slots */
+    .cipher-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 6px 14px;
+      background: rgba(8, 13, 22, 0.55);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+    }
+
+    .cipher-caption {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .length-tag {
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      text-transform: none;
+      letter-spacing: 0.02em;
+    }
+
+    .letter-slots {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      max-width: 100%;
+    }
+
+    .slot {
+      width: 34px;
+      height: 46px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 7px;
+      position: relative;
+      transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .slot-char {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .slot-char.is-blank {
+      width: 14px;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--text-muted);
+      margin-top: 11px;
+      opacity: 0.65;
+    }
+
+    .slot-idx {
+      position: absolute;
+      bottom: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.58rem;
+      color: rgba(148, 163, 184, 0.55);
+      line-height: 1;
+    }
+
+    .slot.revealed-auto {
+      background: var(--locked-bg);
+      border-color: var(--locked-border);
+      animation: slotReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .slot.revealed-auto .slot-char {
+      color: var(--locked-text);
+    }
+
+    .slot.revealed-hint {
+      background: var(--hint-bg);
+      border-color: var(--hint-border);
+      animation: slotReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .slot.revealed-hint .slot-char {
+      color: var(--hint-text);
+    }
+
+    .slot.revealed-final {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      animation: slotReveal 0.35s ease;
+    }
+
+    .slot.revealed-final .slot-char {
+      color: var(--text-primary);
+    }
+
+    @keyframes slotReveal {
+      0% { transform: rotateX(90deg) scale(0.9); opacity: 0.4; }
+      60% { transform: rotateX(-12deg) scale(1.04); opacity: 1; }
+      100% { transform: rotateX(0) scale(1); opacity: 1; }
+    }
+
+    /* Clinical Tag Reveal Bar */
+    .clinical-tag-bar {
+      width: 100%;
+      max-width: 720px;
+      margin-top: 2px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px dashed var(--border-default);
+      background: rgba(20, 31, 49, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      transition: all 0.25s ease;
+    }
+
+    .clinical-tag-bar.unlocked {
+      border-style: solid;
+      border-color: var(--hint-border);
+      background: var(--hint-bg);
+      color: var(--text-primary);
+    }
+
+    .tag-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .clinical-tag-bar.unlocked .tag-label {
+      background: rgba(245, 158, 11, 0.22);
+      color: var(--hint-text);
+    }
+
+    /* Hint Controls & Action Row */
+    .decoder-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hint-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hint-quota {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--hint-text);
+      padding: 4px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--hint-bg);
+      border: 1px solid var(--hint-border);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      padding: 7px 12px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-hint {
+      border-color: rgba(245, 158, 11, 0.38);
+      background: rgba(245, 158, 11, 0.08);
+      color: var(--hint-text);
+    }
+
+    .btn-hint:hover:not(:disabled) {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--hint-border);
+    }
+
+    .btn-primary {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+    }
+
+    .btn-success {
+      background: var(--locked-bg);
+      border-color: var(--locked-border);
+      color: var(--locked-text);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.26);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-secondary);
+      font-weight: 500;
+      padding: 6px 8px;
+    }
+
+    .btn-ghost:disabled {
+      opacity: 0.58;
+      color: var(--text-muted);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: rgba(148, 163, 184, 0.08);
+      border-color: transparent;
+      color: var(--text-primary);
+    }
+
+    .secondary-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* =====================================================================
+       LOCKED CONSTRAINTS SUMMARY BAR
+       ===================================================================== */
+    .constraints-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .constraint-cell {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      min-width: 0;
+    }
+
+    .constraint-cell.locked {
+      background: var(--locked-bg);
+      border-color: var(--locked-border);
+    }
+
+    .constraint-cell.ranged {
+      background: var(--hint-bg);
+      border-color: var(--hint-border);
+    }
+
+    .constraint-k {
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .constraint-v {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .constraint-cell.locked .constraint-v {
+      color: var(--locked-text);
+    }
+
+    .constraint-cell.ranged .constraint-v {
+      color: var(--hint-text);
+    }
+
+    .constraint-excl {
+      font-size: 0.7rem;
+      color: var(--excluded-text);
+      opacity: 0.82;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Equivalence / Alert Banner */
+    .alert-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--hint-border);
+      background: var(--hint-bg);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      margin-bottom: 14px;
+    }
+
+    .alert-banner.visible {
+      display: flex;
+      animation: fadeSlide 0.25s ease;
+    }
+
+    .alert-banner strong {
+      color: var(--hint-text);
+    }
+
+    /* =====================================================================
+       SEARCH INPUT + SMART FILTER
+       ===================================================================== */
+    .input-panel {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      position: relative;
+      z-index: 20;
+    }
+
+    .input-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .filter-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .switch {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      background: rgba(148, 163, 184, 0.2);
+      border: 1px solid var(--border-default);
+      border-radius: 999px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .filter-toggle input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .filter-toggle input:checked + .switch {
+      background: var(--locked-bg);
+      border-color: var(--locked-border);
+    }
+
+    .filter-toggle input:checked + .switch::after {
+      transform: translateX(16px);
+      background: var(--locked-solid);
+    }
+
+    .filter-toggle input:checked ~ .filter-label {
+      color: var(--locked-text);
+    }
+
+    .candidate-count {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .candidate-count strong {
+      color: var(--accent-text);
+    }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+      position: relative;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 38px 0 38px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-default);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-size: 0.94rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+    }
+
+    .search-input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .search-input.shake {
+      animation: shake 0.34s ease;
+      border-color: var(--excluded-solid);
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      50% { transform: translateX(5px); }
+      75% { transform: translateX(-3px); }
+    }
+
+    .clear-search-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 26px;
+      height: 26px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: none;
+      place-items: center;
+    }
+
+    .clear-search-btn.visible {
+      display: grid;
+    }
+
+    .clear-search-btn:hover {
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-primary);
+    }
+
+    /* Dropdown */
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      max-height: 290px;
+      overflow-y: auto;
+      background: #101929;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-dropdown);
+      display: none;
+      z-index: 40;
+      padding: 4px;
+    }
+
+    .dropdown.open {
+      display: block;
+    }
+
+    .dropdown-item {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: background 0.12s ease;
+    }
+
+    .dropdown-item:hover,
+    .dropdown-item.highlighted {
+      background: var(--bg-surface-hover);
+    }
+
+    .dropdown-item.guessed {
+      opacity: 0.44;
+      cursor: not-allowed;
+    }
+
+    .dd-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dd-name-row {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .dd-name {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--text-primary);
+    }
+
+    .dd-zh {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .dd-len {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .dd-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .dd-pill {
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .dd-pill.mono {
+      font-family: var(--font-mono);
+    }
+
+    .dd-empty {
+      padding: 18px 12px;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .dd-badge-used {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--excluded-text);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       HISTORY GUESS TABLE / CARDS
+       ===================================================================== */
+    .history-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 0.82rem;
+      font-family: var(--font-mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .legend-swatch.locked { background: var(--locked-solid); }
+    .legend-swatch.excluded { background: var(--excluded-solid); }
+    .legend-swatch.hint { background: var(--hint-solid); }
+
+    .history-header-row {
+      display: grid;
+      grid-template-columns: 38px 1.4fr 1fr 1.15fr 0.75fr 1fr;
+      gap: 8px;
+      padding: 0 12px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .guess-row {
+      display: grid;
+      grid-template-columns: 38px 1.4fr 1fr 1.15fr 0.75fr 1fr;
+      gap: 8px;
+      align-items: stretch;
+      padding: 10px 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      transition: border-color 0.2s ease;
+    }
+
+    .guess-row.row-win {
+      border-color: var(--locked-border);
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.09), rgba(15, 23, 38, 0.96));
+    }
+
+    .guess-num {
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: rgba(148, 163, 184, 0.08);
+      border-radius: var(--radius-sm);
+    }
+
+    .guess-drug {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      padding: 2px 4px;
+    }
+
+    .guess-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .guess-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dim-cell {
+      border-radius: var(--radius-sm);
+      padding: 7px 9px;
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      min-width: 0;
+      gap: 2px;
+    }
+
+    .dim-cell.animate {
+      animation: cellDecode 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .dim-cell[data-step="1"] { animation-delay: 0.06s; }
+    .dim-cell[data-step="2"] { animation-delay: 0.16s; }
+    .dim-cell[data-step="3"] { animation-delay: 0.26s; }
+    .dim-cell[data-step="4"] { animation-delay: 0.36s; }
+
+    @keyframes cellDecode {
+      0% { transform: scaleY(0.15); opacity: 0.2; }
+      70% { transform: scaleY(1.06); opacity: 1; }
+      100% { transform: scaleY(1); opacity: 1; }
+    }
+
+    .dim-cell.locked {
+      background: var(--locked-bg);
+      border-color: var(--locked-border);
+      color: var(--locked-text);
+    }
+
+    .dim-cell.excluded {
+      background: var(--excluded-bg);
+      border-color: var(--excluded-border);
+      color: var(--excluded-text);
+    }
+
+    .dim-cell.hint {
+      background: var(--hint-bg);
+      border-color: var(--hint-border);
+      color: var(--hint-text);
+    }
+
+    .dim-mobile-label {
+      display: none;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      opacity: 0.72;
+      letter-spacing: 0.03em;
+    }
+
+    .dim-value {
+      font-size: 0.86rem;
+      font-weight: 700;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .dim-state {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      opacity: 0.92;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    /* Empty History State */
+    .empty-state {
+      border: 1px dashed var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 28px 18px;
+      text-align: center;
+      background: rgba(15, 23, 38, 0.5);
+    }
+
+    .empty-title {
+      margin: 0 0 6px;
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .empty-desc {
+      margin: 0 auto;
+      max-width: 520px;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    .end-inline-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      margin-bottom: 14px;
+    }
+
+    .end-inline-bar.visible {
+      display: flex;
+      animation: fadeSlide 0.25s ease;
+    }
+
+    .end-inline-bar.won {
+      border-color: var(--locked-border);
+      background: var(--locked-bg);
+    }
+
+    .end-inline-bar.lost {
+      border-color: var(--excluded-border);
+      background: var(--excluded-bg);
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =====================================================================
+       MODALS (CLINICAL INSIGHT / HELP / STATS)
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 9, 16, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeIn 0.18s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      margin: auto 0;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      padding: 18px 20px;
+      animation: modalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: translateY(12px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+    }
+
+    .modal-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .modal-kicker.won { color: var(--locked-text); }
+    .modal-kicker.lost { color: var(--excluded-text); }
+    .modal-kicker.info { color: var(--accent-text); }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .modal-close:hover {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    /* Insight Content */
+    .insight-hero {
+      background: rgba(10, 16, 26, 0.75);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .insight-name-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .insight-drug-name {
+      font-size: 1.38rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      color: var(--text-primary);
+    }
+
+    .insight-drug-zh {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .insight-brand {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .insight-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .insight-stat {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+    }
+
+    .insight-stat-k {
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .insight-stat-v {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .insight-tag {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--hint-border);
+      background: var(--hint-bg);
+      font-size: 0.84rem;
+      color: var(--text-primary);
+    }
+
+    .insight-tag strong {
+      color: var(--hint-text);
+    }
+
+    .clinical-notes {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .note-row {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+
+    .note-label {
+      display: block;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      color: var(--accent-text);
+      margin-bottom: 3px;
+      letter-spacing: 0.03em;
+    }
+
+    .share-preview {
+      background: var(--bg-input);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    /* Help rules list */
+    .rule-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .rule-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .rule-item strong {
+      color: var(--text-primary);
+    }
+
+    /* Stats Modal */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .stat-lbl {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .dist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dist-row {
+      display: grid;
+      grid-template-columns: 20px 1fr;
+      gap: 8px;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .dist-track {
+      height: 22px;
+      background: rgba(148, 163, 184, 0.08);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .dist-bar {
+      height: 100%;
+      min-width: 24px;
+      background: var(--bg-surface-hover);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      transition: width 0.3s ease;
+    }
+
+    .dist-bar.nonzero {
+      background: var(--locked-bg);
+      border: 1px solid var(--locked-border);
+      color: var(--locked-text);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #1a273c;
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 200;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* =====================================================================
+       RESPONSIVE DESIGN (MOBILE & TABLET)
+       ===================================================================== */
+    @media (max-width: 720px) {
+      .constraints-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .history-header-row {
+        display: none;
+      }
+
+      .guess-row {
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+        padding: 10px;
+      }
+
+      .guess-num {
+        display: none;
+      }
+
+      .guess-drug {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 2px 6px;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .guess-drug-left {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .dim-mobile-label {
+        display: block;
+      }
+
+      .dim-cell {
+        padding: 7px 8px;
+      }
+
+      .slot {
+        width: 26px;
+        height: 36px;
+        padding-top: 0;
+        justify-content: center;
+      }
+
+      .slot-char {
+        font-size: 1rem;
+      }
+
+      .slot-char.is-blank {
+        width: 11px;
+        margin-top: 0;
+      }
+
+      .slot-idx {
+        display: none;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .app-shell {
+        padding: 12px 12px 44px;
+      }
+
+      .decoder-panel {
+        padding: 14px 12px;
+      }
+
+      .decoder-actions {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .hint-group, .secondary-actions {
+        justify-content: space-between;
+      }
+
+      .search-row {
+        flex-direction: column;
+      }
+
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .insight-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .slot {
+        width: 22px;
+        height: 32px;
+        border-radius: 4px;
+      }
+
+      .slot-char {
+        font-size: 0.9rem;
+      }
+
+      .letter-slots {
+        gap: 4px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== HEADER ==================== -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4"/>
+            <path d="M8 12h8"/>
+            <path d="M12 8v8"/>
+            <circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/>
+            <circle cx="16" cy="16" r="1" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">
+            Pharma Decoder
+            <span class="brand-sub">藥物解碼終端</span>
+          </h1>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="mode-switch" role="tablist" aria-label="遊戲模式">
+          <button id="modeDailyBtn" class="mode-btn active" role="tab" aria-selected="true" type="button">每日挑戰</button>
+          <button id="modeRandomBtn" class="mode-btn" role="tab" aria-selected="false" type="button">隨機練習</button>
+        </div>
+        <button id="statsBtn" class="icon-btn" type="button" title="戰績統計" aria-label="戰績統計">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"/>
+            <path d="M7 16v-4"/>
+            <path d="M12 16V8"/>
+            <path d="M17 16v-6"/>
+          </svg>
+        </button>
+        <button id="helpBtn" class="icon-btn" type="button" title="解碼規則說明" aria-label="解碼規則說明">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5"/>
+            <circle cx="12" cy="16.5" r="0.6" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== DECODER CONSOLE ==================== -->
+    <section class="decoder-panel" aria-label="目標藥物解碼面板">
+      <div class="decoder-meta">
+        <div class="session-id">
+          <span id="statusDot" class="status-dot"></span>
+          <span id="sessionLabel">DAILY // 2026-12-31</span>
+          <span style="color: var(--text-muted);">·</span>
+          <span id="dbCountLabel">資料庫 52 藥</span>
+        </div>
+
+        <div class="attempt-meter">
+          <span class="meter-label">解碼機會 <strong id="attemptText" class="tabular">0 / 7</strong></span>
+          <div id="meterPips" class="meter-pips" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <!-- Letter Slots -->
+      <div class="cipher-zone">
+        <div class="cipher-caption">
+          <span>TARGET MOLECULE CIPHER</span>
+          <span id="lengthTag" class="length-tag tabular">-- 字母</span>
+        </div>
+
+        <div id="letterSlots" class="letter-slots" aria-label="目標藥物英文字母槽"></div>
+
+        <div id="clinicalTagBar" class="clinical-tag-bar">
+          <span class="tag-label">差異標籤</span>
+          <span id="clinicalTagText">尚未解鎖 — 猜中「藥理機轉」自動開啟，或消耗 1 次提示解鎖</span>
+        </div>
+      </div>
+
+      <!-- Hint & Utility Buttons -->
+      <div class="decoder-actions">
+        <div class="hint-group">
+          <span class="hint-quota tabular" id="hintQuotaBadge">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18h6"/>
+              <path d="M10 22h4"/>
+              <path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.1v.2h6v-.2c0-.8.3-1.5 1-2.1A7 7 0 0 0 12 2z"/>
+            </svg>
+            提示 <span id="hintLeftText">3/3</span>
+          </span>
+          <button id="hintLetterBtn" class="btn btn-hint" type="button">
+            翻開非詞綴字母
+          </button>
+          <button id="hintTagBtn" class="btn btn-hint" type="button">
+            解鎖差異標籤
+          </button>
+        </div>
+
+        <div class="secondary-actions">
+          <button id="giveUpBtn" class="btn btn-ghost" type="button">放棄揭曉</button>
+          <button id="newGameBtn" class="btn btn-primary" type="button">新題目</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CONSTRAINTS SUMMARY ==================== -->
+    <section class="constraints-strip" aria-label="目前已知解碼條件">
+      <div id="conSystem" class="constraint-cell">
+        <div class="constraint-k"><span>系統 SYSTEM</span><span id="conSystemState">--</span></div>
+        <div id="conSystemVal" class="constraint-v">待偵測</div>
+        <div id="conSystemExcl" class="constraint-excl"></div>
+      </div>
+      <div id="conMechanism" class="constraint-cell">
+        <div class="constraint-k"><span>機轉 CLASS</span><span id="conMechanismState">--</span></div>
+        <div id="conMechanismVal" class="constraint-v">待偵測</div>
+        <div id="conMechanismExcl" class="constraint-excl"></div>
+      </div>
+      <div id="conRoute" class="constraint-cell">
+        <div class="constraint-k"><span>途徑 ROUTE</span><span id="conRouteState">--</span></div>
+        <div id="conRouteVal" class="constraint-v">待偵測</div>
+        <div id="conRouteExcl" class="constraint-excl"></div>
+      </div>
+      <div id="conHl" class="constraint-cell">
+        <div class="constraint-k"><span>半衰期 t½</span><span id="conHlState">--</span></div>
+        <div id="conHlVal" class="constraint-v">待偵測</div>
+        <div id="conHlExcl" class="constraint-excl"></div>
+      </div>
+    </section>
+
+    <!-- Equivalence Banner -->
+    <div id="equivBanner" class="alert-banner" role="status">
+      <div id="equivBannerText"></div>
+      <button id="equivAcceptBtn" class="btn btn-success" type="button">以等價答案通關</button>
+    </div>
+
+    <!-- End-of-game inline banner -->
+    <div id="endInlineBar" class="end-inline-bar">
+      <div id="endInlineText" style="font-size: 0.9rem; font-weight: 600;"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="reopenInsightBtn" class="btn btn-primary" type="button">檢視 Clinical Insight</button>
+        <button id="inlineNewGameBtn" class="btn btn-success" type="button">再來一局</button>
+      </div>
+    </div>
+
+    <!-- ==================== SEARCH + SMART FILTER ==================== -->
+    <section class="input-panel" aria-label="藥物搜尋與猜測輸入">
+      <div class="input-toolbar">
+        <label class="filter-toggle" for="smartFilterToggle">
+          <input id="smartFilterToggle" type="checkbox" />
+          <span class="switch" aria-hidden="true"></span>
+          <span class="filter-label">智慧篩選器 Smart Filter</span>
+        </label>
+
+        <span id="candidateCount" class="candidate-count tabular">
+          候選藥物 <strong>52</strong> / 52
+        </span>
+      </div>
+
+      <div class="search-row">
+        <div class="search-wrap">
+          <svg class="search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input
+            id="drugSearch"
+            class="search-input"
+            type="text"
+            placeholder="搜尋藥名、中文或機轉（如 ARB）"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="搜尋並選擇猜測藥物"
+          />
+          <button id="clearSearchBtn" class="clear-search-btn" type="button" aria-label="清除搜尋文字">✕</button>
+          <div id="drugDropdown" class="dropdown" role="listbox" aria-label="符合條件的藥物清單"></div>
+        </div>
+        <button id="submitGuessBtn" class="btn btn-primary" type="button" style="height:44px; padding:0 18px;">
+          送出解碼
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== GUESS HISTORY ==================== -->
+    <section class="history-section" aria-label="歷史猜測比對紀錄">
+      <div class="section-head">
+        <h2 class="section-title">解碼紀錄 LOG</h2>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-swatch locked"></span>LOCKED 完全符合</span>
+          <span class="legend-item"><span class="legend-swatch excluded"></span>EXCLUDED 不符合</span>
+          <span class="legend-item"><span class="legend-swatch hint"></span>HINT 半衰期 ↑更長 / ↓更短</span>
+        </div>
+      </div>
+
+      <div class="history-header-row" aria-hidden="true">
+        <div>#</div>
+        <div>猜測藥物</div>
+        <div style="text-align:center;">系統 / 適應症</div>
+        <div style="text-align:center;">藥理機轉</div>
+        <div style="text-align:center;">給藥途徑</div>
+        <div style="text-align:center;">半衰期 (t½)</div>
+      </div>
+
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </div>
+
+  <!-- ==================== CLINICAL INSIGHT MODAL ==================== -->
+  <div id="insightModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="insightModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <div id="insightKicker" class="modal-kicker won">DECODED // 解碼成功</div>
+          <h2 id="insightModalTitle" class="modal-title">Clinical Insight 臨床解析</h2>
+        </div>
+        <button class="modal-close" type="button" data-close="insightModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="insight-hero">
+        <div class="insight-name-row">
+          <span id="insightDrugName" class="insight-drug-name">--</span>
+          <span id="insightDrugZh" class="insight-drug-zh">--</span>
+        </div>
+        <div id="insightBrand" class="insight-brand">--</div>
+
+        <div class="insight-grid">
+          <div class="insight-stat">
+            <div class="insight-stat-k">系統 SYSTEM</div>
+            <div id="insightSystem" class="insight-stat-v">--</div>
+          </div>
+          <div class="insight-stat">
+            <div class="insight-stat-k">機轉 MECHANISM</div>
+            <div id="insightMechanism" class="insight-stat-v">--</div>
+          </div>
+          <div class="insight-stat">
+            <div class="insight-stat-k">途徑 ROUTE</div>
+            <div id="insightRoute" class="insight-stat-v">--</div>
+          </div>
+          <div class="insight-stat">
+            <div class="insight-stat-k">半衰期 HALF-LIFE</div>
+            <div id="insightHl" class="insight-stat-v">--</div>
+          </div>
+        </div>
+
+        <div class="insight-tag">
+          <strong>差異標籤：</strong><span id="insightTagText">--</span>
+        </div>
+      </div>
+
+      <div class="clinical-notes">
+        <div class="note-row">
+          <span class="note-label">適應症與臨床定位 INDICATIONS</span>
+          <span id="insightIndications">--</span>
+        </div>
+        <div class="note-row">
+          <span class="note-label">成人常見劑量參考 TYPICAL DOSE</span>
+          <span id="insightDose">--</span>
+        </div>
+        <div class="note-row">
+          <span class="note-label">重要副作用與監測 ADR &amp; MONITORING</span>
+          <span id="insightAdr">--</span>
+        </div>
+        <div class="note-row">
+          <span class="note-label">藥師解碼筆記 CLINICAL PEARL</span>
+          <span id="insightPearl">--</span>
+        </div>
+      </div>
+
+      <div id="sharePreview" class="share-preview"></div>
+
+      <div class="modal-actions">
+        <button id="copyShareBtn" class="btn btn-primary" type="button">複製戰果方塊</button>
+        <button class="btn" type="button" data-close="insightModal">檢視盤面</button>
+        <button id="modalNewGameBtn" class="btn btn-success" type="button">再來一局 (隨機)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== HELP MODAL ==================== -->
+  <div id="helpModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker info">PROTOCOL // 操作指南</div>
+          <h2 id="helpModalTitle" class="modal-title">解碼規則說明</h2>
+        </div>
+        <button class="modal-close" type="button" data-close="helpModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="rule-list">
+        <div class="rule-item">
+          <strong>目標：</strong>在 <strong>7 次</strong>機會內，透過 4 大核心維度逐步鎖定目標藥物。
+        </div>
+        <div class="rule-item">
+          <strong>四大維度比對：</strong>
+          <ul style="margin:6px 0 0 18px; padding:0;">
+            <li><strong>系統 / 適應症</strong>：精確比對（綠色符合 / 紅色排除）</li>
+            <li><strong>藥理機轉 (Class)</strong>：精確比對（綠色符合 / 紅色排除）</li>
+            <li><strong>給藥途徑 (Route)</strong>：精確比對（綠色符合 / 紅色排除）</li>
+            <li><strong>半衰期 (t½, 小時)</strong>：數值比對，琥珀黃顯示 <strong>↑ 更長</strong> 或 <strong>↓ 更短</strong></li>
+          </ul>
+        </div>
+        <div class="rule-item">
+          <strong>字母微提示與差異標籤：</strong>
+          猜中「藥理機轉」會自動翻開藥名的<strong>第 1 個字母</strong>並解鎖<strong>同類差異標籤</strong>。每局另提供 <strong>3 次燈泡提示</strong>，可隨機翻開<strong>非常見詞綴</strong>的字母（避開 -sartan、-olol、-prazole 等字尾），或提前解鎖差異標籤。
+        </div>
+        <div class="rule-item">
+          <strong>智慧篩選器 (Smart Filter)：</strong>
+          開啟後下拉選單只會保留同時滿足「已確認綠色條件」、「排除紅色條件」、「半衰期 ↑/↓ 區間」與「已揭露字母」的藥物。
+        </div>
+        <div class="rule-item">
+          <strong>等價答案容錯：</strong>
+          當某次猜測的 4 大維度已全數綠燈（LOCKED）但與目標藥物名稱不同（如同機轉、同途徑、同半衰期兄弟藥），系統會顯示提醒並支援參考差異標籤精準作答或直接以等價答案通關。
+        </div>
+      </div>
+      <div class="modal-actions" style="margin-top:14px;">
+        <button class="btn btn-primary" type="button" data-close="helpModal">開始解碼</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STATS MODAL ==================== -->
+  <div id="statsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="statsModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker info">TELEMETRY // 戰績統計</div>
+          <h2 id="statsModalTitle" class="modal-title">解碼紀錄統計</h2>
+        </div>
+        <button class="modal-close" type="button" data-close="statsModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div id="statPlayed" class="stat-val">0</div>
+          <div class="stat-lbl">總局數</div>
+        </div>
+        <div class="stat-box">
+          <div id="statWinRate" class="stat-val">0%</div>
+          <div class="stat-lbl">勝率</div>
+        </div>
+        <div class="stat-box">
+          <div id="statStreak" class="stat-val">0</div>
+          <div class="stat-lbl">目前連勝</div>
+        </div>
+        <div class="stat-box">
+          <div id="statMaxStreak" class="stat-val">0</div>
+          <div class="stat-lbl">最高連勝</div>
+        </div>
+      </div>
+
+      <div class="note-label" style="margin-bottom:8px;">猜測次數分佈 (GUESS DISTRIBUTION)</div>
+      <div id="distList" class="dist-list"></div>
+
+      <div class="modal-actions" style="margin-top:16px;">
+        <button class="btn btn-primary" type="button" data-close="statsModal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =====================================================================
+         1. CLINICAL DRUG DATABASE (52 High-Yield Drugs)
+         Easy to maintain: each entry holds the 4 core dimensions, half-life
+         numeric value for comparison, Clinical Tag, and Clinical Insight card.
+         ===================================================================== */
+      const DRUGS = [
+        // -------------------- 心血管 (18) --------------------
+        {
+          id: "losartan", name: "Losartan", zh: "氯沙坦", brand: "Cozaar / 可悅您",
+          system: "心血管", mechanism: "ARB", route: "PO", hl: 7, hlText: "2 h (原型) / 6–9 h (活性代謝物 EXP3174)",
+          tag: "降尿酸 (URAT1 抑制) · 需經 CYP2C9 活化成活性代謝物",
+          indications: "高血壓、糖尿病腎病變、心臟衰竭 (不耐受 ACEi 時)、降低中風風險",
+          dose: "50–100 mg PO QD（可分 BID）",
+          adr: "高血鉀、頭暈/姿勢性低血壓、血肌酐上升（懷孕禁忌）",
+          pearl: "ARB 中唯一具顯著降尿酸效果，痛風合併高血壓首選；前驅藥特性使其受 CYP2C9 抑制劑影響。"
+        },
+        {
+          id: "valsartan", name: "Valsartan", zh: "纈沙坦", brand: "Diovan / 得安穩",
+          system: "心血管", mechanism: "ARB", route: "PO", hl: 6, hlText: "約 6 h",
+          tag: "高 AT1 選擇性 · 常與 Sacubitril 複方 (Entresto) 用於 HFrEF",
+          indications: "高血壓、心臟衰竭 (HFrEF)、心肌梗塞後左心室功能不全",
+          dose: "80–320 mg PO QD（HF 多為 BID）",
+          adr: "高血鉀、低血壓、腎功能惡化（懷孕禁忌）",
+          pearl: "主要經膽道原型排泄（約 83%），輕中度腎功能不全一般不需調量；Entresto 需停 ACEi 滿 36 小時才能啟用。"
+        },
+        {
+          id: "telmisartan", name: "Telmisartan", zh: "替米沙坦", brand: "Micardis / 必康平",
+          system: "心血管", mechanism: "ARB", route: "PO", hl: 24, hlText: "約 24 h（ARB 中最長）",
+          tag: "PPAR-γ 部分活化 · 幾乎全經膽道糞便排泄",
+          indications: "高血壓、降低高心血管風險患者之 CV 事件",
+          dose: "40–80 mg PO QD",
+          adr: "高血鉀、背痛、低血壓、血管性水腫罕見（懷孕禁忌）",
+          pearl: "半衰期達 24 小時，涵蓋晨間血壓高峰；因 >97% 經糞便排泄，重度肝功能障礙需減量/避免，腎衰通常不需調整。"
+        },
+        {
+          id: "irbesartan", name: "Irbesartan", zh: "厄貝沙坦", brand: "Aprovel / 安普諾維",
+          system: "心血管", mechanism: "ARB", route: "PO", hl: 13, hlText: "11–15 h",
+          tag: "高口服生體可用率 (60–80%) · 糖尿病腎病變實證佳",
+          indications: "高血壓、第二型糖尿病合併腎病變",
+          dose: "150–300 mg PO QD",
+          adr: "高血鉀、疲倦、頭暈（懷孕禁忌）",
+          pearl: "口服吸收不受食物影響，且生體可用率在 ARB 家族中名列前茅；仍為 CYP2C9 受質。"
+        },
+        {
+          id: "enalapril", name: "Enalapril", zh: "依那普利", brand: "Renitec / 悅你妥",
+          system: "心血管", mechanism: "ACEi", route: "PO", hl: 11, hlText: "約 11 h（活性態 Enalaprilat）",
+          tag: "前驅藥 (Prodrug) · 經肝臟水解為活性態 Enalaprilat",
+          indications: "高血壓、心臟衰竭 (HFrEF)、無症狀左心室功能不全",
+          dose: "5–20 mg PO QD–BID（上限 40 mg/d）",
+          adr: "乾咳、血管性水腫、高血鉀、SCr 上升（懷孕禁忌）",
+          pearl: "若病人有乾咳困擾通常改用 ARB；注意避免併用 Aliskiren 或 Sacubitril，且雙側腎動脈狹窄禁用。"
+        },
+        {
+          id: "lisinopril", name: "Lisinopril", zh: "賴諾普利", brand: "Zestril / 捷賜瑞",
+          system: "心血管", mechanism: "ACEi", route: "PO", hl: 12, hlText: "約 12 h",
+          tag: "非前驅藥（直接具活性） · 100% 原型腎排除",
+          indications: "高血壓、心臟衰竭、急性心肌梗塞後照護",
+          dose: "10–40 mg PO QD",
+          adr: "乾咳、血管性水腫、高血鉀、頭暈（懷孕禁忌）",
+          pearl: "少數不需經肝臟活化的 ACEi，肝衰竭患者首選之一；但完全仰賴腎臟排泄，CrCl 下降需調低劑量。"
+        },
+        {
+          id: "captopril", name: "Captopril", zh: "卡托普利", brand: "Capoten / 刻普壓",
+          system: "心血管", mechanism: "ACEi", route: "PO", hl: 2, hlText: "約 2 h（短效）",
+          tag: "含硫氫基 (-SH) · 易致味覺改變與皮疹、需空腹 Q8H",
+          indications: "高血壓、心臟衰竭、糖尿病腎病變、AMI 後",
+          dose: "12.5–50 mg PO BID–TID（餐前 1 小時）",
+          adr: "乾咳、味覺異常、皮疹、白血球減少、高血鉀",
+          pearl: "因結構含 -SH 基團，較其他 ACEi 易引發味覺異常與皮膚紅疹；食物會減少約 30–40% 吸收。"
+        },
+        {
+          id: "amlodipine", name: "Amlodipine", zh: "氨氯地平", brand: "Norvasc / 脈優",
+          system: "心血管", mechanism: "CCB", route: "PO", hl: 40, hlText: "30–50 h（超長效 DHP）",
+          tag: "長效 DHP 類 · 緩慢起效、少反射性心搏過速、易下肢水腫",
+          indications: "高血壓、慢性穩定型/血管痙攣性心絞痛",
+          dose: "5–10 mg PO QD（高齡或肝衰可從 2.5 mg 起始）",
+          adr: "周邊凹陷性水腫（劑量相關）、臉紅、頭痛、心悸",
+          pearl: "半衰期長達 30–50 小時，漏服偶爾一劑血壓波動小；合併使用 ACEi/ARB 可緩解其引起的腳踝水腫。"
+        },
+        {
+          id: "nifedipine", name: "Nifedipine", zh: "硝苯地平", brand: "Adalat / 冠達悅",
+          system: "心血管", mechanism: "CCB", route: "PO", hl: 2, hlText: "約 2 h（速效；控釋表觀效期長）",
+          tag: "強力周邊血管擴張 DHP · 可用於妊娠高血壓與安胎",
+          indications: "高血壓（控釋劑型）、心絞痛、雷諾氏症、早產安胎",
+          dose: "控釋：30–90 mg PO QD（不可磨粉剝半）",
+          adr: "反射性心搏過速、臉潮紅、下肢水腫、牙齦增生",
+          pearl: "速效劑型禁用於高血壓急症（血壓驟降恐致腦/心肌缺血）；控釋錠排空外殼可能隨糞便排出屬正常現象。"
+        },
+        {
+          id: "diltiazem", name: "Diltiazem", zh: "地爾硫卓", brand: "Herbesser / 合必爽",
+          system: "心血管", mechanism: "CCB", route: "PO/IV", hl: 4, hlText: "3–4.5 h（速效 IV/PO）",
+          tag: "Non-DHP 具負性變時作用 · CYP3A4 中度抑制劑",
+          indications: "心房顫動心率控制、SVT、心絞痛、高血壓",
+          dose: "高血壓緩釋 120–360 mg QD；AFib 可 IV bolus 0.25 mg/kg",
+          adr: "心搏過緩、AV block、便秘、水腫（HFrEF 避用）",
+          pearl: "同時抑制心臟竇房結與房室結傳導，常用於 AFib rate control；併用 Simvastatin 等 3A4 受質需限劑量。"
+        },
+        {
+          id: "metoprolol", name: "Metoprolol", zh: "美托洛爾", brand: "Betaloc ZOK / 舒壓寧",
+          system: "心血管", mechanism: "Beta-blocker", route: "PO/IV", hl: 4, hlText: "3–7 h",
+          tag: "β1 選擇性 · CYP2D6 代謝 · Succinate 緩釋才用於 HFrEF",
+          indications: "高血壓、心絞痛、HFrEF（限 Succinate）、心律不整、AMI",
+          dose: "高血壓/HF：Succinate 25–200 mg PO QD",
+          adr: "心搏過緩、低血壓、疲倦、支氣管痙攣（高劑量）",
+          pearl: "注意區分鹽類：Tartrate 為速釋（多用於 AMI/高血壓 BID），Succinate 為緩釋且具 HFrEF 降低死亡率實證。"
+        },
+        {
+          id: "bisoprolol", name: "Bisoprolol", zh: "比索洛爾", brand: "Concor / 康肯",
+          system: "心血管", mechanism: "Beta-blocker", route: "PO", hl: 11, hlText: "9–12 h",
+          tag: "高 β1 選擇性 · 肝腎雙通道平衡排除（各約 50%）",
+          indications: "高血壓、心臟衰竭 (HFrEF)、慢性穩定型心絞痛",
+          dose: "2.5–10 mg PO QD（HFrEF 從 1.25 mg 起始緩慢滴定）",
+          adr: "心搏過緩、頭暈、疲乏、四肢冰冷",
+          pearl: "因為高度 β1 選擇性，對輕中度 COPD/氣喘患者相對友善；半肝半腎代謝，適合多數器官功能變化患者。"
+        },
+        {
+          id: "carvedilol", name: "Carvedilol", zh: "卡維地洛", brand: "Dilatrend / 達利全",
+          system: "心血管", mechanism: "Beta-blocker", route: "PO", hl: 8, hlText: "7–10 h",
+          tag: "α1 + 非選擇性 β 阻斷 · 脂溶性高、隨餐服用減低血壓",
+          indications: "心臟衰竭 (HFrEF)、高血壓、心肌梗塞後左心室功能不全",
+          dose: "HF：3.125–25 mg PO BID（隨餐）",
+          adr: "姿勢性低血壓、心搏過緩、體重微升、可能掩蓋低血糖心悸",
+          pearl: "兼具 α1 血管擴張作用，較傳統 β-blocker 少惡化血糖與血脂；但氣喘患者應避免使用非選擇性阻斷劑。"
+        },
+        {
+          id: "atenolol", name: "Atenolol", zh: "阿替洛爾", brand: "Tenormin / 天諾敏",
+          system: "心血管", mechanism: "Beta-blocker", route: "PO", hl: 6, hlText: "6–7 h",
+          tag: "親水性 β1 選擇性 · 原型腎排泄為主、不易過 BBB",
+          indications: "高血壓（非第一線首選）、穩定型心絞痛、心律不整",
+          dose: "25–100 mg PO QD（CrCl <35 需調整間隔）",
+          adr: "心搏過緩、疲倦、四肢末梢冷感",
+          pearl: "親水性強，較不易引起夢魘或抑鬱等 CNS 副作用；但目前指南指出降腦中風效益較其他降壓藥略遜。"
+        },
+        {
+          id: "furosemide", name: "Furosemide", zh: "呋塞米", brand: "Lasix / 來適泄",
+          system: "心血管", mechanism: "Loop diuretic", route: "PO/IV", hl: 2, hlText: "1.5–2 h（腎衰延長）",
+          tag: "口服生體可用率變異大 (10–100%) · IV:PO 約 1:2",
+          indications: "心臟衰竭水腫、肝硬化腹水、腎病症候群、急性肺水腫",
+          dose: "20–80 mg PO/IV QD–BID（依容積狀態調整）",
+          adr: "低血鉀、低血鎂、脫水/腎前性氮血症、耳毒性、高尿酸",
+          pearl: "腎小管分泌需靠作用位點，低白蛋白血症會減弱效價；靜脈推注速度需 <4 mg/min 以防不可逆耳毒性。"
+        },
+        {
+          id: "bumetanide", name: "Bumetanide", zh: "布美他尼", brand: "Burinex / 必利尿",
+          system: "心血管", mechanism: "Loop diuretic", route: "PO/IV", hl: 1, hlText: "1–1.5 h",
+          tag: "效價約 Furosemide 40 倍 · 口服吸收穩定 (80–100%)",
+          indications: "心衰竭與腎/肝源性嚴重水腫（特別是腸壁水腫口服不良者）",
+          dose: "0.5–2 mg PO/IV QD–BID（1 mg ≈ IV Furosemide 20 mg）",
+          adr: "低血鉀、肌肉痙攣、高尿酸、低血壓（耳毒性風險略低）",
+          pearl: "當嚴重心衰竭引起腸道水腫、Furosemide 口服失效時，改換吸收佳的 Bumetanide 往往能重拾利尿效果。"
+        },
+        {
+          id: "spironolactone", name: "Spironolactone", zh: "螺內酯", brand: "Aldactone / 安達通",
+          system: "心血管", mechanism: "MRA", route: "PO", hl: 16, hlText: "1.4 h (原型) / 16.5 h (Canrenone)",
+          tag: "非選擇性醛固酮拮抗 · 易致男性女乳症與高血鉀",
+          indications: "HFrEF、肝硬化腹水、頑固性高血壓、原發性醛固酮增多症",
+          dose: "HF：12.5–50 mg PO QD；腹水：100–400 mg/d",
+          adr: "高血鉀、男性女乳症、月經不規則、SCr 上升",
+          pearl: "HFrEF 降低死亡率之四柱用藥之一；若出現疼痛性男性女乳症，可評估改換選擇性更高的 Eplerenone。"
+        },
+        {
+          id: "apixaban", name: "Apixaban", zh: "阿哌沙班", brand: "Eliquis / 艾必克凝",
+          system: "心血管", mechanism: "DOAC", route: "PO", hl: 12, hlText: "約 12 h",
+          tag: "Xa 抑制劑 · 腎排比例最低 (~27%) · 不受食物影響",
+          indications: "非瓣膜性 AFib 預防中風、DVT/PE 治療與預防",
+          dose: "AFib：5 mg BID（符合 ABC 兩項減量至 2.5 mg BID）",
+          adr: "出血（消化道出血風險較 Warfarin 與部分 DOAC 低）",
+          pearl: "減量標準 ABC：年齡 ≥80 歲、體重 ≤60 kg、SCr ≥1.5 mg/dL 滿足「至少兩項」才減量，切勿隨意低劑量給予。"
+        },
+
+        // -------------------- 內分泌 (10) --------------------
+        {
+          id: "empagliflozin", name: "Empagliflozin", zh: "恩格列淨", brand: "Jardiance / 恩排糖",
+          system: "內分泌", mechanism: "SGLT2i", route: "PO", hl: 12, hlText: "約 12.4 h",
+          tag: "EMPA-REG 證實降低 CV 死亡率 · 具 HF 與 CKD 適應症",
+          indications: "第二型糖尿病、HFrEF/HFpEF、慢性腎臟病 (CKD)",
+          dose: "10–25 mg PO QD（HF/CKD 為 10 mg QD）",
+          adr: "生殖器黴菌感染、UTI、脫水低血壓、正常血糖酮酸中毒 (eDKA)",
+          pearl: "大型手術前需停用至少 3 天以預防 eDKA；急性脫水或嚴重感染時建議暫停用藥（Sick day rule）。"
+        },
+        {
+          id: "dapagliflozin", name: "Dapagliflozin", zh: "達格列淨", brand: "Forxiga / 福適佳",
+          system: "內分泌", mechanism: "SGLT2i", route: "PO", hl: 13, hlText: "約 12.9 h",
+          tag: "兼具 HF / CKD 強實證 · 主要經 UGT1A9 代謝",
+          indications: "第二型糖尿病、HFrEF/HFpEF、慢性腎臟病 (CKD)",
+          dose: "5–10 mg PO QD（心腎保護多為 10 mg QD）",
+          adr: "生殖道黴菌感染、頻尿脫水、eDKA、極罕見壞死性筋膜炎",
+          pearl: "啟用初期常見 eGFR 暫時性微降（入球小動脈收縮所致），若降幅 <30% 且穩定無須恐慌停藥。"
+        },
+        {
+          id: "canagliflozin", name: "Canagliflozin", zh: "卡格列淨", brand: "Canaglu / 可拿糖",
+          system: "內分泌", mechanism: "SGLT2i", route: "PO", hl: 11, hlText: "10.6–13.1 h",
+          tag: "兼輕微 SGLT1 抑制 · 需留意下肢截肢與高血鉀風險",
+          indications: "第二型糖尿病、降低糖尿病腎病變進展",
+          dose: "100–300 mg PO QD（建議每日第一餐前服用）",
+          adr: "生殖泌尿道感染、骨折風險、腳趾截肢警訊、高血鉀（較他款明顯）",
+          pearl: "具腸道 SGLT1 抑制效果故可延緩餐後葡萄糖吸收，也因此建議餐前服用；有嚴重下肢血管病變病史者需審慎評估。"
+        },
+        {
+          id: "sitagliptin", name: "Sitagliptin", zh: "西格列汀", brand: "Januvia / 佳糖維",
+          system: "內分泌", mechanism: "DPP-4i", route: "PO", hl: 12, hlText: "約 12.4 h",
+          tag: "原型腎排泄為主 (~79%) · 須依 eGFR 嚴格調整劑量",
+          indications: "第二型糖尿病（單用或合併 Metformin 等）",
+          dose: "100 mg QD；eGFR 30–45 降為 50 mg；<30 降為 25 mg",
+          adr: "鼻咽炎、頭痛、罕見急性胰臟炎、嚴重關節痛",
+          pearl: "體重中性且幾乎不引起單用低血糖；但屬 DPP-4i 中腎調量代表，與 Linagliptin 最大的考試鑑別點即排泄途徑。"
+        },
+        {
+          id: "linagliptin", name: "Linagliptin", zh: "利格列汀", brand: "Trajenta / 糖漸平",
+          system: "內分泌", mechanism: "DPP-4i", route: "PO", hl: 12, hlText: "約 12 h（有效蓄積 t½；終末 >100 h）",
+          tag: "膽道糞便排泄為主 (~80%) · 任何腎功能皆免調劑量",
+          indications: "第二型糖尿病（尤適合中重度 CKD 及洗腎患者）",
+          dose: "5 mg PO QD（不論肝腎功能皆固定劑量）",
+          adr: "鼻咽炎、罕見急性胰臟炎、類天疱瘡（注意水泡）",
+          pearl: "臨床極受腎臟科喜愛：eGFR 即使 <15 或血液透析仍維持 5 mg QD，無需隨腎功能調整。"
+        },
+        {
+          id: "semaglutide", name: "Semaglutide", zh: "司美格魯肽", brand: "Ozempic / 胰妥讚 · Rybelsus / 瑞倍適",
+          system: "內分泌", mechanism: "GLP-1 RA", route: "SC/PO", hl: 168, hlText: "約 168 h（7 天，每週一次）",
+          tag: "超長效每週注射（另有口服劑型） · 強效降糖減重",
+          indications: "第二型糖尿病（具 CV 保護）、體重管理（高劑量 Wegovy）",
+          dose: "SC：0.25 mg QW 滴定至 0.5–1 mg（或 2 mg）QW",
+          adr: "噁心、嘔吐、便秘/腹瀉、膽囊疾病（甲狀腺髓質癌禁忌）",
+          pearl: "口服 Rybelsus 需晨起空腹以 ≤120 mL 白開水整顆吞服並等待 30 分鐘；有個人或家族 MTC/MEN2 病史禁用。"
+        },
+        {
+          id: "liraglutide", name: "Liraglutide", zh: "利拉魯肽", brand: "Victoza / 胰妥善 · Saxenda / 善纖達",
+          system: "內分泌", mechanism: "GLP-1 RA", route: "SC", hl: 13, hlText: "約 13 h",
+          tag: "每日一次皮下注射 · 藉脂肪酸側鏈結合白蛋白延長效期",
+          indications: "第二型糖尿病（Victoza）、減重（Saxenda）",
+          dose: "DM：0.6 mg SC QD 起始，維持 1.2–1.8 mg QD",
+          adr: "噁心、消化不良、胰臟炎風險、注射部位反應",
+          pearl: "不經腎臟代謝，重度腎功能不全較少蓄積風險；若遺漏 >3 天需從 0.6 mg 重新滴定以減少 GI 副作用。"
+        },
+        {
+          id: "metformin", name: "Metformin", zh: "二甲雙胍", brand: "Glucophage / 庫魯化",
+          system: "內分泌", mechanism: "Biguanide", route: "PO", hl: 5, hlText: "4–8.7 h",
+          tag: "T2DM 第一線用藥 · 抑制肝糖新生 · 長期需追維生素 B12",
+          indications: "第二型糖尿病、多囊性卵巢症候群 (PCOS)",
+          dose: "500–1000 mg PO BID–TID（隨餐服用；上限 2550 mg/d）",
+          adr: "腹瀉/噁心（隨餐或改緩釋改善）、B12 缺乏、罕見乳酸中毒",
+          pearl: "eGFR <30 禁用，30–45 不建議新啟用（已用者可評估減半）；顯影劑檢查前後需依腎功能評估暫停 48 小時。"
+        },
+        {
+          id: "glimepiride", name: "Glimepiride", zh: "格列美脲", brand: "Amaryl / 瑪爾胰",
+          system: "內分泌", mechanism: "Sulfonylurea", route: "PO", hl: 9, hlText: "約 9 h（多劑量）",
+          tag: "刺激胰島素分泌 · 低血糖與體重上升風險需警覺",
+          indications: "第二型糖尿病（二線/合併治療）",
+          dose: "1–4 mg PO QD（每日第一頓正餐前服用；上限 8 mg）",
+          adr: "低血糖、體重增加、頭暈（較少造成重度長效低血糖）",
+          pearl: "相較於 Glibenclamide，Glimepiride 的低血糖風險與腎蓄積較低，但高齡與 CKD 患者仍建議優先選擇低風險藥品。"
+        },
+        {
+          id: "levothyroxine", name: "Levothyroxine", zh: "左旋甲狀腺素", brand: "Eltroxin / 昂特欣",
+          system: "內分泌", mechanism: "Thyroid hormone", route: "PO/IV", hl: 168, hlText: "約 6–7 天（168 h）",
+          tag: "合成 T4 補充劑 · 需晨起空腹並間隔鈣/鐵劑 4 小時",
+          indications: "甲狀腺功能低下症、甲狀腺切除後 TSH 抑制、黏液性水腫昏迷",
+          dose: "25–150 mcg PO QD（心臟病或高齡從 12.5–25 mcg 起）",
+          adr: "過量致心悸、房顫、失眠、焦慮、骨質疏鬆",
+          pearl: "因半衰期長達一週，調劑量後需等 6–8 週再抽血追 TSH；狹窄治療區間藥物，不建議隨意更換不同廠牌。"
+        },
+
+        // -------------------- 感染症 (10) --------------------
+        {
+          id: "amoxicillin", name: "Amoxicillin", zh: "阿莫西林", brand: "Amolin / 安默西林",
+          system: "感染症", mechanism: "Penicillin", route: "PO", hl: 1, hlText: "1–1.3 h",
+          tag: "口服吸收極佳 (75–90%) · 常配 Clavulanate 抗 β-lactamase",
+          indications: "中耳炎、急性鼻竇炎、鏈球菌咽炎、幽門螺旋桿菌除菌",
+          dose: "500 mg PO Q8H 或 875 mg Q12H（高劑量用於抗藥性肺炎鏈球菌）",
+          adr: "腹瀉、皮膚過敏紅疹（IM 感染合併使用易起紅疹）",
+          pearl: "相較 Ampicillin，Amoxicillin 幾乎不受食物影響且口服生體可用率高出近一倍；對 ESBL/MRSA 無效。"
+        },
+        {
+          id: "piperacillin", name: "Piperacillin", zh: "哌拉西林", brand: "Tazocin / 達速新（複方）",
+          system: "感染症", mechanism: "Penicillin", route: "IV", hl: 1, hlText: "0.7–1.2 h",
+          tag: "抗綠膿桿菌 Penicillin · 臨床多與 Tazobactam 併用",
+          indications: "醫院型肺炎、腹內感染、發燒性嗜中性球低下、敗血症",
+          dose: "複方 4.5 g IV Q6–8H（嚴重感染可採延長輸注 4 小時）",
+          adr: "腹瀉、血小板減少、低血鉀（高鈉負荷）、急性腎損傷風險",
+          pearl: "與 Vancomycin 長期併用時 AKI 風險顯著上升，臨床上若條件允許常評估改以 Cefepime 或 Meropenem 替代。"
+        },
+        {
+          id: "cefazolin", name: "Cefazolin", zh: "頭孢唑林", brand: "Cefazolin / 喜華左林",
+          system: "感染症", mechanism: "Cephalosporin", route: "IV", hl: 2, hlText: "約 1.8 h",
+          tag: "第一代頭孢 · 外科手術預防性抗生素首選 · 抗 MSSA 佳",
+          indications: "手術預防性投藥、MSSA 菌血症/皮膚軟組織感染",
+          dose: "1–2 g IV Q8H（手術劃刀前 60 分鐘內給藥）",
+          adr: "過敏反應、腹瀉、注射處靜脈炎",
+          pearl: "因無法有效穿透血腦屏障 (BBB)，不可用於治療腦膜炎；對 MSSA 療效與抗葡萄球菌盤尼西林相當且副作用更少。"
+        },
+        {
+          id: "ceftriaxone", name: "Ceftriaxone", zh: "頭孢曲松", brand: "Rocephin / 羅氏芬",
+          system: "感染症", mechanism: "Cephalosporin", route: "IV", hl: 8, hlText: "6–9 h（可 QD 給藥）",
+          tag: "第三代頭孢 · 肝腎雙排泄不需調腎量 · 禁配含鈣輸液",
+          indications: "社區型肺炎、腦膜炎、泌尿道感染、淋病、自發性腹膜炎",
+          dose: "1–2 g IV QD（腦膜炎 2 g IV Q12H）",
+          adr: "膽結石/膽泥、腹瀉、溶血性貧血、新生兒高膽紅素血症忌用",
+          pearl: "新生兒禁用含鈣靜脈輸液同時使用（恐產生致命鈣鹽沉澱）；因半衰期長，多數適應症每日一次極為便利。"
+        },
+        {
+          id: "cefepime", name: "Cefepime", zh: "頭孢吡肟", brand: "Maxipime / 麥斯平",
+          system: "感染症", mechanism: "Cephalosporin", route: "IV", hl: 2, hlText: "約 2 h",
+          tag: "第四代頭孢（抗綠膿桿菌） · 腎衰未調劑量易致神經毒性",
+          indications: "醫院型肺炎、發燒性嗜中性球低下、抗藥性 GNB 敗血症",
+          dose: "1–2 g IV Q8–12H（嚴格依 CrCl 調整）",
+          adr: "腦病變/譫妄、肌陣攣、非痙攣性癲癇重積（尤其腎衰高齡）",
+          pearl: "臨床見到使用 Cefepime 的腎功能不全病人出現意識改變或抽搐，務必第一時間排查藥物蓄積性神經毒性。"
+        },
+        {
+          id: "meropenem", name: "Meropenem", zh: "美羅培南", brand: "Meronem / 美平",
+          system: "感染症", mechanism: "Carbapenem", route: "IV", hl: 1, hlText: "約 1 h",
+          tag: "廣效涵蓋 ESBL · 癲癇風險較低 · 劇降 Valproate 濃度",
+          indications: "ESBL 菌感染、重度院內肺炎、敗血性休克、CNS 感染",
+          dose: "1 g IV Q8H（腦膜炎 2 g Q8H；腎衰需調整間隔）",
+          adr: "腹瀉、噁心、嗜酸性球增多、肝指數上升、癲癇（罕見）",
+          pearl: "所有 Carbapenem 皆會令 Valproic acid 血中濃度驟降 >60%，切忌併用以免誘發癲癇失控，即使調高抗癲癇劑量亦無效。"
+        },
+        {
+          id: "vancomycin", name: "Vancomycin", zh: "萬古黴素", brand: "Vancocin / 萬古黴素",
+          system: "感染症", mechanism: "Glycopeptide", route: "PO/IV", hl: 6, hlText: "4–6 h（腎功能正常成人）",
+          tag: "抗 MRSA 主力 · 需 TDM (AUC/MIC 400–600) · 防紅人症候群",
+          indications: "IV：MRSA 菌血症/肺炎；PO：困難梭菌感染 (CDI)",
+          dose: "IV 依體重與腎功給藥（負載 20–35 mg/kg）；輸注 ≥60 min",
+          adr: "腎毒性、紅人症候群（輸注過快）、耳毒性、嗜中性球低下",
+          pearl: "口服不吸收，故 PO 僅用於腸道 CDI 感染、IV 才能治療全身性感染；最新指引強調以 AUC/MIC 取代單純 Trough 監測。"
+        },
+        {
+          id: "levofloxacin", name: "Levofloxacin", zh: "左氧氟沙星", brand: "Cravit / 可樂必妥",
+          system: "感染症", mechanism: "Fluoroquinolone", route: "PO/IV", hl: 7, hlText: "6–8 h（生體可用率 ~99%）",
+          tag: "呼吸道 FQ（抗肺炎鏈球菌與非典型） · 避開多價陽離子螯合",
+          indications: "社區型/醫院型肺炎、泌尿道感染、急性鼻竇炎、TB 二線",
+          dose: "500–750 mg PO/IV QD（腎功能不良改 Q48H）",
+          adr: "肌腱炎/斷裂、QTc 延長、光敏感、血糖異常、譫妄（高齡）",
+          pearl: "IV 與 PO 劑量 1:1 等效轉換；口服需與鈣、鐵、鎂、鋁制酸劑錯開至少 2 小時，避免螯合失效。"
+        },
+        {
+          id: "ciprofloxacin", name: "Ciprofloxacin", zh: "環丙沙星", brand: "Ciproxin / 速博新",
+          system: "感染症", mechanism: "Fluoroquinolone", route: "PO/IV", hl: 4, hlText: "3.5–4.5 h",
+          tag: "抗綠膿桿菌效價最強 FQ · CYP1A2 強抑制劑",
+          indications: "複雜型 UTI、腹內感染、綠膿桿菌感染症、細菌性腸胃炎",
+          dose: "500–750 mg PO Q12H；或 400 mg IV Q8–12H",
+          adr: "肌腱斷裂、QTc 延長、周邊神經病變、主動脈瘤風險",
+          pearl: "與 Theophylline、Tizanidine、Clozapine 等 CYP1A2 受質有強烈交互作用；對肺炎鏈球菌覆蓋力不佳，不用於 CAP 單藥。"
+        },
+        {
+          id: "azithromycin", name: "Azithromycin", zh: "阿奇黴素", brand: "Zithromax / 日舒",
+          system: "感染症", mechanism: "Macrolide", route: "PO/IV", hl: 68, hlText: "約 68 h（組織半衰期極長）",
+          tag: "組織集中且超長效 · 較無 CYP3A4 抑制 · 留意 QTc 延長",
+          indications: "非典型肺炎（黴漿菌/披衣菌）、性傳染病披衣菌、MAC 預防",
+          dose: "肺炎常見 500 mg D1 後 250 mg QD ×4 天（或 500 mg QD ×3 天）",
+          adr: "腹瀉、噁心、QTc 延長（尖端扭轉心律不整風險）、聽力改變",
+          pearl: "不同於 Clarithromycin 與 Erythromycin，Azithromycin 幾乎不抑制 CYP3A4，交互作用少得多，但仍需評估心電圖風險。"
+        },
+
+        // -------------------- CNS (8) --------------------
+        {
+          id: "sertraline", name: "Sertraline", zh: "舍曲林", brand: "Zoloft / 樂復得",
+          system: "CNS", mechanism: "SSRI", route: "PO", hl: 26, hlText: "約 26 h",
+          tag: "心肌梗塞後鬱症安全首選 · 較易致腸胃道不適與腹瀉",
+          indications: "憂鬱症 (MDD)、焦慮/恐慌症、PTSD、強迫症 (OCD)",
+          dose: "50–200 mg PO QD（初始 25–50 mg）",
+          adr: "腹瀉/噁心、性功能障礙、失眠、低血鈉 (SIADH)、出血風險",
+          pearl: "心血管安全性資料最豐富，是合併冠心病或心肌梗塞後憂鬱患者的首選 SSRI；停藥需緩慢減量。"
+        },
+        {
+          id: "escitalopram", name: "Escitalopram", zh: "艾司西酞普蘭", brand: "Lexapro / 立普能",
+          system: "CNS", mechanism: "SSRI", route: "PO", hl: 30, hlText: "27–32 h",
+          tag: "高選擇性且 CYP 交互作用最少 · 劑量相關 QTc 延長",
+          indications: "憂鬱症 (MDD)、廣泛性焦慮症 (GAD)",
+          dose: "10–20 mg PO QD（高齡建議上限 10 mg/d）",
+          adr: "噁心、頭痛、性功能障礙、低血鈉、QTc 延長（較明顯）",
+          pearl: "為 Citalopram 之活性 S-異構物，耐受性極佳且交互作用少，高齡與多重用藥族群常用，但仍需留意 20 mg 上限。"
+        },
+        {
+          id: "fluoxetine", name: "Fluoxetine", zh: "氟西汀", brand: "Prozac / 百憂解",
+          system: "CNS", mechanism: "SSRI", route: "PO", hl: 96, hlText: "4–6 天（Norfluoxetine 達 4–16 天）",
+          tag: "SSRI 中半衰期最長（少戒斷） · CYP2D6 強抑制劑",
+          indications: "憂鬱症、強迫症、暴食症、經前不悅症 (PMDD)",
+          dose: "20–60 mg PO QD（建議早上服用，具活化感）",
+          adr: "失眠/焦躁、食慾降低、性功能障礙、血清素症候群",
+          pearl: "停藥後欲轉用 MAOi 需等待至少 5 週（其他 SSRI 約 2 週）！強烈抑制 CYP2D6 會降低 Tamoxifen 活性代謝。"
+        },
+        {
+          id: "venlafaxine", name: "Venlafaxine", zh: "文拉法辛", brand: "Efexor XR / 速悅",
+          system: "CNS", mechanism: "SNRI", route: "PO", hl: 5, hlText: "約 5 h（活性代謝物 ODV ~11 h）",
+          tag: "劑量依賴雙重抑制 · 易升高血壓與強烈停藥症候群",
+          indications: "憂鬱症、廣泛性焦慮、恐慌症、社交焦慮、神經性疼痛",
+          dose: "緩釋 75–225 mg PO QD（高劑量 >150 mg 強化 NE 抑制）",
+          adr: "血壓上升、出汗、噁心、失眠、電擊感停藥症候群",
+          pearl: "低劑量時主要表現如 SSRI，達 ≥150 mg/d 才顯著展現正腎上腺素作用；漏服一天常引發明顯頭暈與腦鳴（brain zaps）。"
+        },
+        {
+          id: "duloxetine", name: "Duloxetine", zh: "度洛西汀", brand: "Cymbalta / 千憂解",
+          system: "CNS", mechanism: "SNRI", route: "PO", hl: 12, hlText: "約 12 h",
+          tag: "兼治糖尿病神經痛/纖維肌痛 · 肝衰及 CrCl<30 避免",
+          indications: "憂鬱症、GAD、糖尿病周邊神經痛 (DPNP)、纖維肌痛、慢性筋骨痛",
+          dose: "30–60 mg PO QD（疼痛管理多為 60 mg QD）",
+          adr: "口乾、噁心、便秘、嗜睡或失眠、肝毒性、血壓輕微上升",
+          pearl: "對慢性疼痛合併情緒困擾病人極具雙重優勢；膠囊為腸衣微粒，不可剝開嚼碎，肝病或重度飲酒者避用。"
+        },
+        {
+          id: "lorazepam", name: "Lorazepam", zh: "勞拉西泮", brand: "Ativan / 安定文",
+          system: "CNS", mechanism: "BZD", route: "PO/IV", hl: 14, hlText: "10–20 h（中效）",
+          tag: "僅經 LOT（葡萄糖醛酸結合代謝） · 肝硬化與高齡相對安全",
+          indications: "焦慮症、失眠、癲癇重積狀態一線 IV、酒精戒斷",
+          dose: "焦慮 0.5–2 mg PO BID–TID；癲癇 IV 4 mg",
+          adr: "嗜睡、跌倒風險、呼吸抑制（併鴉片類）、依賴性",
+          pearl: "記憶口訣「LOT」（Lorazepam、Oxazepam、Temazepam）不需經 CYP 氧化代謝，肝功能不全時蓄積遠少於 Diazepam。"
+        },
+        {
+          id: "diazepam", name: "Diazepam", zh: "地西泮", brand: "Valium / 煩寧",
+          system: "CNS", mechanism: "BZD", route: "PO/IV", hl: 48, hlText: "20–100 h（含長效活性代謝物）",
+          tag: "長效脂溶性高 · 癲癇重積與酒精戒斷常用、易蓄積",
+          indications: "酒精戒斷症候群、癲癇重積狀態、肌肉痙攣、焦慮",
+          dose: "2–10 mg PO BID–QID；戒斷依症狀滴定",
+          adr: "過度鎮靜、跌倒骨折、記憶受損、肝衰竭顯著蓄積",
+          pearl: "經肝臟 CYP 代謝產生多個長效活性代謝物（如 Desmethyldiazepam），在老年人與肝硬化患者半衰期可能破百小時。"
+        },
+        {
+          id: "zolpidem", name: "Zolpidem", zh: "佐沛眠", brand: "Stilnox / 使蒂諾斯",
+          system: "CNS", mechanism: "Z-drug", route: "PO", hl: 3, hlText: "2.5–3 h（短效）",
+          tag: "選擇性 α1 亞型 GABA-A 促效 · 留意夢遊/複雜睡眠行為",
+          indications: "短期入睡困難型失眠",
+          dose: "女性 5 mg、男性 5–10 mg PO HS（睡前即刻服用）",
+          adr: "複雜性睡眠行為（夢遊/睡食）、次日嗜睡、跌倒、順行性失憶",
+          pearl: "FDA 要求女性起始劑量減半（5 mg），因女性代謝速度較慢；應在能確保睡滿 7–8 小時前才服用。"
+        },
+
+        // -------------------- GI (6) --------------------
+        {
+          id: "omeprazole", name: "Omeprazole", zh: "奧美拉唑", brand: "Losec / 樂舒酸",
+          system: "GI", mechanism: "PPI", route: "PO/IV", hl: 1, hlText: "0.5–1 h（抑酸效期 >24 h）",
+          tag: "強抑制 CYP2C19 · 避免與 Clopidogrel 併用",
+          indications: "GERD、消化性潰瘍、H. pylori 除菌、NSAID 潰瘍預防",
+          dose: "20–40 mg PO QD（早餐前 30–60 分鐘）",
+          adr: "長期：低血鎂、維生素 B12 缺乏、骨質疏鬆、CDI 腹瀉",
+          pearl: "會阻斷 Clopidogrel 經 CYP2C19 活化，顯著削弱抗血小板保護力；雖血漿半衰期短，但不可逆共價結合質子幫浦。"
+        },
+        {
+          id: "esomeprazole", name: "Esomeprazole", zh: "艾司奧美拉唑", brand: "Nexium / 耐適恩",
+          system: "GI", mechanism: "PPI", route: "PO/IV", hl: 1.5, hlText: "1–1.5 h（抑酸效期 >24 h）",
+          tag: "Omeprazole 之 S-異構物 · 首渡代謝較少、抑酸穩定",
+          indications: "逆流性食道炎、消化性潰瘍出血 (IV)、除菌療法",
+          dose: "20–40 mg PO QD（餐前 30–60 分鐘）",
+          adr: "頭痛、腹瀉、長期低血鎂、B12 低下、間質性腎炎（罕見）",
+          pearl: "仍會抑制 CYP2C19，因此同樣不建議與 Clopidogrel 併用；可優先改選 Pantoprazole。"
+        },
+        {
+          id: "pantoprazole", name: "Pantoprazole", zh: "泮托拉唑", brand: "Pantoloc / 保衛康治潰樂",
+          system: "GI", mechanism: "PPI", route: "PO/IV", hl: 1, hlText: "約 1 h（抑酸效期 >24 h）",
+          tag: "CYP2C19 抑制最弱 · 併用 Clopidogrel 之安全首選",
+          indications: "GERD、潰瘍出血、抗血小板族群 GI 出血預防",
+          dose: "40 mg PO/IV QD（GI 出血高劑量 80 mg bolus 後 8 mg/h）",
+          adr: "長期：低血鎂、骨折風險、CDI 感染、頭痛",
+          pearl: "心臟科放支架並服雙抗（DAPT）需要胃藥保護時，臨床最優先選用的 PPI 即為 Pantoprazole。"
+        },
+        {
+          id: "rabeprazole", name: "Rabeprazole", zh: "雷貝拉唑", brand: "Pariet / 百抑潰",
+          system: "GI", mechanism: "PPI", route: "PO", hl: 1.2, hlText: "1–2 h（抑酸起效快）",
+          tag: "非酵素途徑代謝比例高 · 少受 CYP2C19 基因多型影響",
+          indications: "GERD、十二指腸/胃潰瘍、H. pylori 除菌",
+          dose: "20 mg PO QD（餐前服用，不可磨粉）",
+          adr: "頭痛、腹瀉、長期低血鎂與 B12 下降",
+          pearl: "主要透過非酵素還原代謝，因此在東亞族群常見的 CYP2C19 快/慢代謝者之間，抑酸療效變異相對較小。"
+        },
+        {
+          id: "famotidine", name: "Famotidine", zh: "法莫替丁", brand: "Gaster / 蓋舒泰",
+          system: "GI", mechanism: "H2RA", route: "PO/IV", hl: 3, hlText: "2.5–3.5 h",
+          tag: "無明顯 CYP 抑制 · 需依腎功調整 · 較少抗雄性素作用",
+          indications: "輕度 GERD、壓力性潰瘍預防、急性過敏輔助止癢",
+          dose: "20 mg PO/IV Q12H 或 40 mg HS（CrCl <50 減半）",
+          adr: "頭痛、頭暈、高齡或腎衰未調量可能出現譫妄/意識混亂",
+          pearl: "相較 Cimetidine 交互作用幾乎為零，但長期連用易產生耐受性 (Tachyphylaxis)，且腎功能不全務必減量。"
+        },
+        {
+          id: "ondansetron", name: "Ondansetron", zh: "昂丹司瓊", brand: "Zofran / 卓復寧",
+          system: "GI", mechanism: "5-HT3 拮抗劑", route: "PO/IV", hl: 4, hlText: "3–6 h",
+          tag: "化療/術後止吐主力 · 留意 QTc 延長與便秘副作用",
+          indications: "化療/放療引發嘔吐 (CINV)、術後嘔吐 (PONV)、急性腸胃炎止吐",
+          dose: "4–8 mg PO/IV Q8H PRN（單次 IV 最大不超過 16 mg）",
+          adr: "便秘、頭痛、QTc 延長（高劑量或併其他延長藥）",
+          pearl: "對暈車暈船效果差；靜脈單次 32 mg 因嚴重 QTc 風險已被停用，嚴重肝功能障礙每日上限 8 mg。"
+        }
+      ];
+
+      // Common pharmacological suffixes avoided by random letter hints
+      const COMMON_SUFFIXES = [
+        "thyroxine", "gliflozin", "gliptin", "triaxone", "floxacin",
+        "prazole", "glutide", "sartan", "dipine", "cillin", "setron",
+        "semide", "tanide", "actone", "formin", "piride", "tidine",
+        "xetine", "faxine", "bactam", "mycin", "penem", "zepam",
+        "zolam", "pidem", "xaban", "zolin", "epime", "pril", "olol"
+      ];
+
+      const MAX_ATTEMPTS = 7;
+      const MAX_HINTS = 3;
+      const STORAGE_STATS_KEY = "pharma_decoder_stats_v1";
+      const STORAGE_DAILY_PREFIX = "pharma_decoder_daily_";
+
+      /* =====================================================================
+         2. DETERMINISTIC RNG FOR DAILY MODE
+         ===================================================================== */
+      function getLocalDateKey() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+      }
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function getDailyDrug(dateKey) {
+        const numericSeed = Number(dateKey.replace(/-/g, "")) * 2654435761;
+        const rng = mulberry32(numericSeed);
+        const idx = Math.floor(rng() * DRUGS.length);
+        return DRUGS[idx];
+      }
+
+      /* =====================================================================
+         3. SAFE LOCAL STORAGE HELPERS
+         ===================================================================== */
+      function safeGet(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      }
+
+      function safeSet(key, val) {
+        try {
+          window.localStorage.setItem(key, val);
+        } catch {
+          // Ignore quota or sandbox restrictions
+        }
+      }
+
+      function loadStats() {
+        const raw = safeGet(STORAGE_STATS_KEY);
+        if (raw) {
+          try {
+            return JSON.parse(raw);
+          } catch { /* fallback */ }
+        }
+        return {
+          played: 0,
+          won: 0,
+          streak: 0,
+          maxStreak: 0,
+          dist: Array(MAX_ATTEMPTS).fill(0)
+        };
+      }
+
+      function saveStats(stats) {
+        safeSet(STORAGE_STATS_KEY, JSON.stringify(stats));
+      }
+
+      /* =====================================================================
+         4. APPLICATION STATE
+         ===================================================================== */
+      const state = {
+        mode: "daily", // "daily" | "random"
+        dateKey: getLocalDateKey(),
+        target: null,
+        guesses: [], // Array of drug objects
+        revealedAuto: new Set(), // indices auto-revealed (e.g. index 0 on Class lock)
+        revealedHint: new Set(), // indices revealed by Hint button
+        tagUnlocked: false,
+        hintsUsed: 0,
+        status: "playing", // "playing" | "won" | "lost"
+        winType: "exact", // "exact" | "equivalent"
+        smartFilter: false,
+        lastRandomId: null,
+        dropdownIndex: -1,
+        statsRecorded: false,
+        animateLastRow: false
+      };
+
+      /* =====================================================================
+         5. DOM REFERENCES
+         ===================================================================== */
+      const el = {
+        modeDailyBtn: document.getElementById("modeDailyBtn"),
+        modeRandomBtn: document.getElementById("modeRandomBtn"),
+        statsBtn: document.getElementById("statsBtn"),
+        helpBtn: document.getElementById("helpBtn"),
+        statusDot: document.getElementById("statusDot"),
+        sessionLabel: document.getElementById("sessionLabel"),
+        dbCountLabel: document.getElementById("dbCountLabel"),
+        attemptText: document.getElementById("attemptText"),
+        meterPips: document.getElementById("meterPips"),
+        lengthTag: document.getElementById("lengthTag"),
+        letterSlots: document.getElementById("letterSlots"),
+        clinicalTagBar: document.getElementById("clinicalTagBar"),
+        clinicalTagText: document.getElementById("clinicalTagText"),
+        hintLeftText: document.getElementById("hintLeftText"),
+        hintLetterBtn: document.getElementById("hintLetterBtn"),
+        hintTagBtn: document.getElementById("hintTagBtn"),
+        giveUpBtn: document.getElementById("giveUpBtn"),
+        newGameBtn: document.getElementById("newGameBtn"),
+        conSystem: document.getElementById("conSystem"),
+        conSystemState: document.getElementById("conSystemState"),
+        conSystemVal: document.getElementById("conSystemVal"),
+        conSystemExcl: document.getElementById("conSystemExcl"),
+        conMechanism: document.getElementById("conMechanism"),
+        conMechanismState: document.getElementById("conMechanismState"),
+        conMechanismVal: document.getElementById("conMechanismVal"),
+        conMechanismExcl: document.getElementById("conMechanismExcl"),
+        conRoute: document.getElementById("conRoute"),
+        conRouteState: document.getElementById("conRouteState"),
+        conRouteVal: document.getElementById("conRouteVal"),
+        conRouteExcl: document.getElementById("conRouteExcl"),
+        conHl: document.getElementById("conHl"),
+        conHlState: document.getElementById("conHlState"),
+        conHlVal: document.getElementById("conHlVal"),
+        conHlExcl: document.getElementById("conHlExcl"),
+        equivBanner: document.getElementById("equivBanner"),
+        equivBannerText: document.getElementById("equivBannerText"),
+        equivAcceptBtn: document.getElementById("equivAcceptBtn"),
+        endInlineBar: document.getElementById("endInlineBar"),
+        endInlineText: document.getElementById("endInlineText"),
+        reopenInsightBtn: document.getElementById("reopenInsightBtn"),
+        inlineNewGameBtn: document.getElementById("inlineNewGameBtn"),
+        smartFilterToggle: document.getElementById("smartFilterToggle"),
+        candidateCount: document.getElementById("candidateCount"),
+        drugSearch: document.getElementById("drugSearch"),
+        clearSearchBtn: document.getElementById("clearSearchBtn"),
+        drugDropdown: document.getElementById("drugDropdown"),
+        submitGuessBtn: document.getElementById("submitGuessBtn"),
+        historyList: document.getElementById("historyList"),
+        insightModal: document.getElementById("insightModal"),
+        insightKicker: document.getElementById("insightKicker"),
+        insightDrugName: document.getElementById("insightDrugName"),
+        insightDrugZh: document.getElementById("insightDrugZh"),
+        insightBrand: document.getElementById("insightBrand"),
+        insightSystem: document.getElementById("insightSystem"),
+        insightMechanism: document.getElementById("insightMechanism"),
+        insightRoute: document.getElementById("insightRoute"),
+        insightHl: document.getElementById("insightHl"),
+        insightTagText: document.getElementById("insightTagText"),
+        insightIndications: document.getElementById("insightIndications"),
+        insightDose: document.getElementById("insightDose"),
+        insightAdr: document.getElementById("insightAdr"),
+        insightPearl: document.getElementById("insightPearl"),
+        sharePreview: document.getElementById("sharePreview"),
+        copyShareBtn: document.getElementById("copyShareBtn"),
+        modalNewGameBtn: document.getElementById("modalNewGameBtn"),
+        helpModal: document.getElementById("helpModal"),
+        statsModal: document.getElementById("statsModal"),
+        statPlayed: document.getElementById("statPlayed"),
+        statWinRate: document.getElementById("statWinRate"),
+        statStreak: document.getElementById("statStreak"),
+        statMaxStreak: document.getElementById("statMaxStreak"),
+        distList: document.getElementById("distList"),
+        toast: document.getElementById("toast")
+      };
+
+      /* =====================================================================
+         6. CORE DECODER LOGIC
+         ===================================================================== */
+      function compareDrug(guess, target) {
+        let hlStatus = "locked";
+        let hlArrow = "= 符合";
+        if (guess.hl < target.hl) {
+          hlStatus = "hint";
+          hlArrow = "↑ 更長";
+        } else if (guess.hl > target.hl) {
+          hlStatus = "hint";
+          hlArrow = "↓ 更短";
+        }
+
+        return {
+          system: guess.system === target.system ? "locked" : "excluded",
+          mechanism: guess.mechanism === target.mechanism ? "locked" : "excluded",
+          route: guess.route === target.route ? "locked" : "excluded",
+          hl: hlStatus,
+          hlArrow
+        };
+      }
+
+      function computeConstraints() {
+        const c = {
+          system: null,
+          mechanism: null,
+          route: null,
+          hlExact: null,
+          hlMin: -Infinity, // strictly greater than
+          hlMax: Infinity,  // strictly less than
+          exclSystem: new Set(),
+          exclMechanism: new Set(),
+          exclRoute: new Set(),
+          exclHl: new Set()
+        };
+
+        for (const g of state.guesses) {
+          const cmp = compareDrug(g, state.target);
+          if (cmp.system === "locked") c.system = g.system;
+          else c.exclSystem.add(g.system);
+
+          if (cmp.mechanism === "locked") c.mechanism = g.mechanism;
+          else c.exclMechanism.add(g.mechanism);
+
+          if (cmp.route === "locked") c.route = g.route;
+          else c.exclRoute.add(g.route);
+
+          if (cmp.hl === "locked") {
+            c.hlExact = g.hl;
+          } else if (g.hl < state.target.hl) {
+            c.hlMin = Math.max(c.hlMin, g.hl);
+            c.exclHl.add(g.hl);
+          } else {
+            c.hlMax = Math.min(c.hlMax, g.hl);
+            c.exclHl.add(g.hl);
+          }
+        }
+        return c;
+      }
+
+      function getSmartCandidates() {
+        const c = computeConstraints();
+        const guessedIds = new Set(state.guesses.map(g => g.id));
+        const revealedMap = new Map();
+        state.revealedAuto.forEach(i => revealedMap.set(i, state.target.name[i].toLowerCase()));
+        state.revealedHint.forEach(i => revealedMap.set(i, state.target.name[i].toLowerCase()));
+
+        return DRUGS.filter(d => {
+          if (guessedIds.has(d.id)) return false;
+
+          if (c.system !== null && d.system !== c.system) return false;
+          if (c.exclSystem.has(d.system)) return false;
+
+          if (c.mechanism !== null && d.mechanism !== c.mechanism) return false;
+          if (c.exclMechanism.has(d.mechanism)) return false;
+
+          if (c.route !== null && d.route !== c.route) return false;
+          if (c.exclRoute.has(d.route)) return false;
+
+          if (c.hlExact !== null) {
+            if (d.hl !== c.hlExact) return false;
+          } else {
+            if (d.hl <= c.hlMin) return false;
+            if (d.hl >= c.hlMax) return false;
+          }
+
+          // Respect any already-revealed letter positions if within drug name length
+          for (const [idx, ch] of revealedMap.entries()) {
+            if (idx >= d.name.length || d.name[idx].toLowerCase() !== ch) {
+              return false;
+            }
+          }
+
+          return true;
+        });
+      }
+
+      function getFourDimEquivalents() {
+        const t = state.target;
+        return DRUGS.filter(d =>
+          d.system === t.system &&
+          d.mechanism === t.mechanism &&
+          d.route === t.route &&
+          d.hl === t.hl
+        );
+      }
+
+      function hasAllFourDimsLocked() {
+        const c = computeConstraints();
+        return c.system !== null && c.mechanism !== null && c.route !== null && c.hlExact !== null;
+      }
+
+      function getSuffixProtectedIndices(name) {
+        const lower = name.toLowerCase();
+        let suffixLen = 0;
+        for (const sfx of COMMON_SUFFIXES) {
+          if (lower.endsWith(sfx) && sfx.length < lower.length) {
+            suffixLen = sfx.length;
+            break;
+          }
+        }
+        const safeLimit = lower.length - suffixLen;
+        const already = new Set([...state.revealedAuto, ...state.revealedHint]);
+        const stemNonFirst = [];
+        const firstOnly = [];
+        const fallbackCandidates = [];
+
+        for (let i = 0; i < lower.length; i++) {
+          if (already.has(i)) continue;
+          if (i > 0 && i < safeLimit) stemNonFirst.push(i);
+          else if (i === 0) firstOnly.push(i);
+          else fallbackCandidates.push(i);
+        }
+
+        if (stemNonFirst.length > 0) return stemNonFirst;
+        if (firstOnly.length > 0) return firstOnly;
+        return fallbackCandidates;
+      }
+
+      function formatHlValue(hl) {
+        if (hl >= 24 && hl % 24 === 0) {
+          return `${hl} h (${hl / 24}天)`;
+        }
+        return `${hl} h`;
+      }
+
+      /* =====================================================================
+         7. PERSISTENCE FOR DAILY CHALLENGE
+         ===================================================================== */
+      function persistDailyIfNeeded() {
+        if (state.mode !== "daily") return;
+        const payload = {
+          dateKey: state.dateKey,
+          targetId: state.target.id,
+          guessIds: state.guesses.map(g => g.id),
+          revealedAuto: [...state.revealedAuto],
+          revealedHint: [...state.revealedHint],
+          tagUnlocked: state.tagUnlocked,
+          hintsUsed: state.hintsUsed,
+          status: state.status,
+          winType: state.winType,
+          statsRecorded: state.statsRecorded
+        };
+        safeSet(STORAGE_DAILY_PREFIX + state.dateKey, JSON.stringify(payload));
+      }
+
+      function tryRestoreDaily(dateKey) {
+        const raw = safeGet(STORAGE_DAILY_PREFIX + dateKey);
+        if (!raw) return false;
+        try {
+          const data = JSON.parse(raw);
+          const target = DRUGS.find(d => d.id === data.targetId);
+          if (!target) return false;
+          state.dateKey = dateKey;
+          state.target = target;
+          state.guesses = (data.guessIds || [])
+            .map(id => DRUGS.find(d => d.id === id))
+            .filter(Boolean);
+          state.revealedAuto = new Set(data.revealedAuto || []);
+          state.revealedHint = new Set(data.revealedHint || []);
+          state.tagUnlocked = Boolean(data.tagUnlocked);
+          state.hintsUsed = Number(data.hintsUsed || 0);
+          state.status = data.status || "playing";
+          state.winType = data.winType || "exact";
+          state.statsRecorded = Boolean(data.statsRecorded);
+          state.animateLastRow = false;
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      /* =====================================================================
+         8. GAME ACTIONS
+         ===================================================================== */
+      function startGame(mode) {
+        state.mode = mode;
+        state.dateKey = getLocalDateKey();
+        state.dropdownIndex = -1;
+        state.animateLastRow = false;
+        el.drugSearch.value = "";
+        el.clearSearchBtn.classList.remove("visible");
+        closeDropdown();
+
+        if (mode === "daily" && tryRestoreDaily(state.dateKey)) {
+          renderAll();
+          return;
+        }
+
+        if (mode === "daily") {
+          state.target = getDailyDrug(state.dateKey);
+        } else {
+          const pool = DRUGS.filter(d => d.id !== state.lastRandomId);
+          const next = pool[Math.floor(Math.random() * pool.length)];
+          state.target = next;
+          state.lastRandomId = next.id;
+        }
+
+        state.guesses = [];
+        state.revealedAuto = new Set();
+        state.revealedHint = new Set();
+        state.tagUnlocked = false;
+        state.hintsUsed = 0;
+        state.status = "playing";
+        state.winType = "exact";
+        state.statsRecorded = false;
+
+        persistDailyIfNeeded();
+        renderAll();
+      }
+
+      function recordResult(won) {
+        if (state.statsRecorded) return;
+        state.statsRecorded = true;
+        const stats = loadStats();
+        stats.played += 1;
+        if (won) {
+          stats.won += 1;
+          stats.streak += 1;
+          stats.maxStreak = Math.max(stats.maxStreak, stats.streak);
+          const idx = Math.min(Math.max(state.guesses.length - 1, 0), MAX_ATTEMPTS - 1);
+          stats.dist[idx] = (stats.dist[idx] || 0) + 1;
+        } else {
+          stats.streak = 0;
+        }
+        saveStats(stats);
+      }
+
+      function submitGuess(drug) {
+        if (state.status !== "playing") return;
+        if (!drug) {
+          showToast("請先從下拉清單選擇一顆有效藥物");
+          triggerInputShake();
+          return;
+        }
+        if (state.guesses.some(g => g.id === drug.id)) {
+          showToast(`你已經猜過 ${drug.name} 了`);
+          triggerInputShake();
+          return;
+        }
+
+        state.guesses.push(drug);
+        state.animateLastRow = true;
+        el.drugSearch.value = "";
+        el.clearSearchBtn.classList.remove("visible");
+        closeDropdown();
+
+        const cmp = compareDrug(drug, state.target);
+
+        // Auto-reveal 1st letter & Clinical Tag when Mechanism (Class) matches
+        let autoEventMsg = "";
+        if (cmp.mechanism === "locked" && drug.id !== state.target.id) {
+          if (!state.revealedAuto.has(0)) {
+            state.revealedAuto.add(0);
+            autoEventMsg = `機轉鎖定！自動翻開首字母「${state.target.name[0].toUpperCase()}」`;
+          }
+          if (!state.tagUnlocked) {
+            state.tagUnlocked = true;
+            autoEventMsg = autoEventMsg
+              ? `${autoEventMsg} 並解鎖差異標籤`
+              : "機轉鎖定！已自動解鎖差異標籤";
+          }
+        }
+
+        if (drug.id === state.target.id) {
+          state.status = "won";
+          state.winType = "exact";
+          recordResult(true);
+          persistDailyIfNeeded();
+          renderAll();
+          setTimeout(() => openInsightModal(), 520);
+          return;
+        }
+
+        if (state.guesses.length >= MAX_ATTEMPTS) {
+          state.status = "lost";
+          recordResult(false);
+          persistDailyIfNeeded();
+          renderAll();
+          setTimeout(() => openInsightModal(), 520);
+          return;
+        }
+
+        persistDailyIfNeeded();
+        renderAll();
+
+        if (autoEventMsg) {
+          showToast(autoEventMsg);
+        } else if (hasAllFourDimsLocked()) {
+          showToast("4 大維度已全數鎖定！請依字母格與差異標籤區分目標藥");
+        }
+      }
+
+      function useLetterHint() {
+        if (state.status !== "playing") return;
+        if (state.hintsUsed >= MAX_HINTS) {
+          showToast("本局提示次數已用盡");
+          return;
+        }
+        const candidates = getSuffixProtectedIndices(state.target.name);
+        if (candidates.length === 0) {
+          showToast("所有字母皆已揭露");
+          return;
+        }
+        const picked = candidates[Math.floor(Math.random() * candidates.length)];
+        state.revealedHint.add(picked);
+        state.hintsUsed += 1;
+        state.animateLastRow = false;
+        persistDailyIfNeeded();
+        renderAll();
+        showToast(`提示解碼：第 ${picked + 1} 個字母為「${state.target.name[picked].toUpperCase()}」`);
+      }
+
+      function useTagHint() {
+        if (state.status !== "playing") return;
+        if (state.tagUnlocked) {
+          showToast("差異標籤已經解鎖囉");
+          return;
+        }
+        if (state.hintsUsed >= MAX_HINTS) {
+          showToast("本局提示次數已用盡");
+          return;
+        }
+        state.tagUnlocked = true;
+        state.hintsUsed += 1;
+        state.animateLastRow = false;
+        persistDailyIfNeeded();
+        renderAll();
+        showToast("已消耗 1 次提示解鎖同類差異標籤！");
+      }
+
+      function acceptEquivalentWin() {
+        if (state.status !== "playing" || !hasAllFourDimsLocked()) return;
+        state.status = "won";
+        state.winType = "equivalent";
+        recordResult(true);
+        persistDailyIfNeeded();
+        renderAll();
+        openInsightModal();
+      }
+
+      function giveUp() {
+        if (state.status !== "playing") return;
+        state.status = "lost";
+        recordResult(false);
+        persistDailyIfNeeded();
+        renderAll();
+        openInsightModal();
+      }
+
+      /* =====================================================================
+         9. RENDERING
+         ===================================================================== */
+      function renderAll() {
+        renderHeader();
+        renderDecoderConsole();
+        renderConstraints();
+        renderEquivalenceBanner();
+        renderEndBanner();
+        renderCandidateCount();
+        renderHistory();
+        state.animateLastRow = false;
+      }
+
+      function renderHeader() {
+        el.modeDailyBtn.classList.toggle("active", state.mode === "daily");
+        el.modeDailyBtn.setAttribute("aria-selected", String(state.mode === "daily"));
+        el.modeRandomBtn.classList.toggle("active", state.mode === "random");
+        el.modeRandomBtn.setAttribute("aria-selected", String(state.mode === "random"));
+
+        el.dbCountLabel.textContent = `資料庫 ${DRUGS.length} 藥`;
+        el.sessionLabel.textContent =
+          state.mode === "daily"
+            ? `DAILY // ${state.dateKey}`
+            : `RANDOM // PRACTICE`;
+
+        el.statusDot.className = "status-dot";
+        if (state.status === "won") el.statusDot.classList.add("won");
+        if (state.status === "lost") el.statusDot.classList.add("lost");
+
+        el.newGameBtn.textContent = state.mode === "daily" ? "隨機練習" : "換新題目";
+      }
+
+      function renderDecoderConsole() {
+        const used = state.guesses.length;
+        el.attemptText.textContent = `${used} / ${MAX_ATTEMPTS}`;
+
+        // Pips
+        el.meterPips.innerHTML = "";
+        for (let i = 0; i < MAX_ATTEMPTS; i++) {
+          const pip = document.createElement("span");
+          pip.className = "pip";
+          if (i < used) {
+            const isWinStep = state.status === "won" && i === used - 1;
+            pip.classList.add(isWinStep ? "won" : "used");
+          }
+          el.meterPips.appendChild(pip);
+        }
+
+        // Letter Slots
+        const name = state.target.name;
+        el.lengthTag.textContent = `${name.length} 個英文字母`;
+        el.letterSlots.innerHTML = "";
+
+        for (let i = 0; i < name.length; i++) {
+          const slot = document.createElement("div");
+          slot.className = "slot";
+          const charSpan = document.createElement("span");
+          charSpan.className = "slot-char";
+          const idxSpan = document.createElement("span");
+          idxSpan.className = "slot-idx";
+          idxSpan.textContent = String(i + 1);
+
+          if (state.status !== "playing") {
+            slot.classList.add(state.status === "won" ? "revealed-auto" : "revealed-final");
+            charSpan.textContent = name[i].toUpperCase();
+          } else if (state.revealedAuto.has(i)) {
+            slot.classList.add("revealed-auto");
+            charSpan.textContent = name[i].toUpperCase();
+          } else if (state.revealedHint.has(i)) {
+            slot.classList.add("revealed-hint");
+            charSpan.textContent = name[i].toUpperCase();
+          } else {
+            charSpan.classList.add("is-blank");
+            charSpan.setAttribute("aria-label", "未揭露字母");
+          }
+
+          slot.appendChild(charSpan);
+          slot.appendChild(idxSpan);
+          el.letterSlots.appendChild(slot);
+        }
+
+        // Clinical Tag bar
+        if (state.tagUnlocked || state.status !== "playing") {
+          el.clinicalTagBar.classList.add("unlocked");
+          el.clinicalTagText.textContent = state.target.tag;
+        } else {
+          el.clinicalTagBar.classList.remove("unlocked");
+          el.clinicalTagText.textContent = "尚未解鎖 — 猜中「藥理機轉」自動開啟，或消耗 1 次提示提前解鎖";
+        }
+
+        // Hint buttons
+        const left = MAX_HINTS - state.hintsUsed;
+        el.hintLeftText.textContent = `${left}/${MAX_HINTS}`;
+        const playing = state.status === "playing";
+        const canRevealLetter = playing && left > 0 && getSuffixProtectedIndices(name).length > 0;
+        const canRevealTag = playing && left > 0 && !state.tagUnlocked;
+
+        el.hintLetterBtn.disabled = !canRevealLetter;
+        el.hintTagBtn.disabled = !canRevealTag;
+        el.hintTagBtn.textContent = state.tagUnlocked ? "差異標籤已解鎖" : "解鎖差異標籤";
+        el.giveUpBtn.disabled = !playing;
+        el.drugSearch.disabled = !playing;
+        el.submitGuessBtn.disabled = !playing;
+      }
+
+      function renderConstraints() {
+        const c = computeConstraints();
+
+        // System
+        setConstraintCard(
+          el.conSystem, el.conSystemState, el.conSystemVal, el.conSystemExcl,
+          c.system, c.exclSystem
+        );
+        // Mechanism
+        setConstraintCard(
+          el.conMechanism, el.conMechanismState, el.conMechanismVal, el.conMechanismExcl,
+          c.mechanism, c.exclMechanism
+        );
+        // Route
+        setConstraintCard(
+          el.conRoute, el.conRouteState, el.conRouteVal, el.conRouteExcl,
+          c.route, c.exclRoute
+        );
+
+        // Half-life
+        el.conHl.className = "constraint-cell";
+        if (c.hlExact !== null) {
+          el.conHl.classList.add("locked");
+          el.conHlState.textContent = "LOCKED";
+          el.conHlVal.textContent = formatHlValue(c.hlExact);
+          el.conHlExcl.textContent = "";
+        } else if (c.hlMin > -Infinity || c.hlMax < Infinity) {
+          el.conHl.classList.add("ranged");
+          el.conHlState.textContent = "RANGE";
+          if (c.hlMin > -Infinity && c.hlMax < Infinity) {
+            el.conHlVal.textContent = `${c.hlMin} h < t½ < ${c.hlMax} h`;
+          } else if (c.hlMin > -Infinity) {
+            el.conHlVal.textContent = `> ${c.hlMin} h`;
+          } else {
+            el.conHlVal.textContent = `< ${c.hlMax} h`;
+          }
+          el.conHlExcl.textContent = "";
+        } else {
+          el.conHlState.textContent = "--";
+          el.conHlVal.textContent = "待偵測";
+          el.conHlExcl.textContent = "";
+        }
+      }
+
+      function setConstraintCard(cardEl, stateEl, valEl, exclEl, lockedVal, exclSet) {
+        cardEl.className = "constraint-cell";
+        if (lockedVal !== null) {
+          cardEl.classList.add("locked");
+          stateEl.textContent = "LOCKED";
+          valEl.textContent = lockedVal;
+          exclEl.textContent = "";
+        } else {
+          stateEl.textContent = exclSet.size > 0 ? `排除 ${exclSet.size}` : "--";
+          valEl.textContent = "尚未鎖定";
+          if (exclSet.size > 0) {
+            const arr = [...exclSet];
+            exclEl.textContent = "✕ " + arr.slice(0, 3).join("、") + (arr.length > 3 ? "…" : "");
+          } else {
+            exclEl.textContent = "";
+          }
+        }
+      }
+
+      function renderEquivalenceBanner() {
+        if (state.status !== "playing" || !hasAllFourDimsLocked()) {
+          el.equivBanner.classList.remove("visible");
+          return;
+        }
+        const eqs = getFourDimEquivalents();
+        if (eqs.length >= 2) {
+          const names = eqs.map(d => d.name).join(" / ");
+          el.equivBannerText.innerHTML =
+            `<strong>條件等價提醒：</strong>四大維度已完全吻合，資料庫中有 ${eqs.length} 顆等價藥物（${names}）。請參考上方字母槽與差異標籤作答，或選擇等價通關。`;
+          el.equivBanner.classList.add("visible");
+        } else {
+          el.equivBannerText.innerHTML =
+            `<strong>四大維度全鎖定！</strong>目前只剩唯一目標藥符合所有條件，請從智慧篩選下拉選單直接完成解碼。`;
+          el.equivBanner.classList.add("visible");
+        }
+      }
+
+      function renderEndBanner() {
+        el.endInlineBar.className = "end-inline-bar";
+        if (state.status === "playing") return;
+
+        el.endInlineBar.classList.add("visible", state.status);
+        if (state.status === "won") {
+          const note = state.winType === "equivalent" ? "（條件等價通關）" : "";
+          el.endInlineText.textContent =
+            `解碼完成${note}：目標為 ${state.target.name}（${state.target.zh}），共花費 ${state.guesses.length} / ${MAX_ATTEMPTS} 次。`;
+        } else {
+          el.endInlineText.textContent =
+            `本局結束 — 目標藥物為 ${state.target.name}（${state.target.zh}）｜${state.target.mechanism} · ${state.target.route} · t½ ${formatHlValue(state.target.hl)}`;
+        }
+      }
+
+      function renderCandidateCount() {
+        const remaining = getSmartCandidates();
+        const total = DRUGS.length;
+        const guessedCount = state.guesses.length;
+        if (state.smartFilter) {
+          el.candidateCount.innerHTML = `智慧篩選符合 <strong>${remaining.length}</strong> / ${total} 藥`;
+        } else {
+          el.candidateCount.innerHTML = `剩餘未猜 <strong>${total - guessedCount}</strong> / ${total} 藥（符合線索 ${remaining.length} 藥）`;
+        }
+      }
+
+      function renderHistory() {
+        el.historyList.innerHTML = "";
+        if (state.guesses.length === 0) {
+          el.historyList.innerHTML = `
+            <div class="empty-state">
+              <p class="empty-title">等待第一組解碼訊號…</p>
+              <p class="empty-desc">
+                建議從你熟悉的代表藥物開始（例如 <strong>Losartan</strong>、<strong>Metformin</strong>、<strong>Ceftriaxone</strong> 或 <strong>Omeprazole</strong>），透過 4 大維度回饋與半衰期箭頭逐步縮小範圍。
+              </p>
+            </div>
+          `;
+          return;
+        }
+
+        // Render newest first so players immediately see latest clue next to input
+        const total = state.guesses.length;
+        for (let i = total - 1; i >= 0; i--) {
+          const g = state.guesses[i];
+          const cmp = compareDrug(g, state.target);
+          const isNewest = state.animateLastRow && i === total - 1;
+          const isWinRow = g.id === state.target.id;
+
+          const row = document.createElement("div");
+          row.className = "guess-row" + (isWinRow ? " row-win" : "");
+
+          const numCell = document.createElement("div");
+          numCell.className = "guess-num tabular";
+          numCell.textContent = String(i + 1);
+
+          const drugCell = document.createElement("div");
+          drugCell.className = "guess-drug";
+          drugCell.innerHTML = `
+            <div class="guess-drug-left">
+              <span class="guess-name">${g.name}</span>
+              <span class="guess-sub">${g.zh}</span>
+            </div>
+            <span class="guess-sub mono">${g.name.length} 字母</span>
+          `;
+
+          const sysCell = makeDimCell("系統", g.system, cmp.system, cmp.system === "locked" ? "✓ LOCKED" : "✕ 排除", 1, isNewest);
+          const mechCell = makeDimCell("機轉", g.mechanism, cmp.mechanism, cmp.mechanism === "locked" ? "✓ LOCKED" : "✕ 排除", 2, isNewest);
+          const routeCell = makeDimCell("途徑", g.route, cmp.route, cmp.route === "locked" ? "✓ LOCKED" : "✕ 排除", 3, isNewest);
+          const hlCell = makeDimCell(
+            "半衰期",
+            formatHlValue(g.hl),
+            cmp.hl,
+            cmp.hl === "locked" ? "✓ 符合" : cmp.hlArrow,
+            4,
+            isNewest
+          );
+
+          row.append(numCell, drugCell, sysCell, mechCell, routeCell, hlCell);
+          el.historyList.appendChild(row);
+        }
+      }
+
+      function makeDimCell(mobileLabel, value, status, statusText, step, animate) {
+        const cell = document.createElement("div");
+        cell.className = `dim-cell ${status}` + (animate ? " animate" : "");
+        cell.dataset.step = String(step);
+        cell.innerHTML = `
+          <span class="dim-mobile-label">${mobileLabel}</span>
+          <span class="dim-value tabular">${value}</span>
+          <span class="dim-state">${statusText}</span>
+        `;
+        return cell;
+      }
+
+      /* =====================================================================
+         10. SEARCH & DROPDOWN
+         ===================================================================== */
+      function getFilteredDropdownDrugs() {
+        const query = el.drugSearch.value.trim().toLowerCase();
+        const baseList = state.smartFilter ? getSmartCandidates() : DRUGS;
+
+        const filtered = query
+          ? baseList.filter(d =>
+              d.name.toLowerCase().includes(query) ||
+              d.zh.toLowerCase().includes(query) ||
+              d.mechanism.toLowerCase().includes(query) ||
+              d.system.toLowerCase().includes(query) ||
+              d.route.toLowerCase().includes(query) ||
+              (d.brand && d.brand.toLowerCase().includes(query))
+            )
+          : baseList;
+
+        // Sort alphabetically; unguessed first
+        const guessedIds = new Set(state.guesses.map(g => g.id));
+        return [...filtered].sort((a, b) => {
+          const ga = guessedIds.has(a.id) ? 1 : 0;
+          const gb = guessedIds.has(b.id) ? 1 : 0;
+          if (ga !== gb) return ga - gb;
+          return a.name.localeCompare(b.name);
+        });
+      }
+
+      function renderDropdown() {
+        if (state.status !== "playing") {
+          closeDropdown();
+          return;
+        }
+        const items = getFilteredDropdownDrugs();
+        const guessedIds = new Set(state.guesses.map(g => g.id));
+        el.drugDropdown.innerHTML = "";
+
+        if (items.length === 0) {
+          const msg = state.smartFilter
+            ? "沒有符合目前智慧篩選與關鍵字的藥物 — 可試著清除關鍵字或暫時關閉篩選。"
+            : "找不到符合的藥物名稱或機轉。";
+          el.drugDropdown.innerHTML = `<div class="dd-empty">${msg}</div>`;
+          el.drugDropdown.classList.add("open");
+          return;
+        }
+
+        if (state.dropdownIndex >= items.length) state.dropdownIndex = 0;
+
+        items.forEach((d, idx) => {
+          const isGuessed = guessedIds.has(d.id);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "dropdown-item" +
+            (isGuessed ? " guessed" : "") +
+            (idx === state.dropdownIndex ? " highlighted" : "");
+          btn.setAttribute("role", "option");
+          btn.dataset.id = d.id;
+
+          btn.innerHTML = `
+            <div class="dd-main">
+              <div class="dd-name-row">
+                <span class="dd-name">${d.name}</span>
+                <span class="dd-zh">${d.zh}</span>
+                <span class="dd-len">${d.name.length} 字母</span>
+              </div>
+              <div class="dd-meta">
+                <span class="dd-pill">${d.system}</span>
+                <span class="dd-pill">${d.mechanism}</span>
+                <span class="dd-pill mono">${d.route}</span>
+                <span class="dd-pill mono">t½ ${formatHlValue(d.hl)}</span>
+              </div>
+            </div>
+            ${isGuessed ? '<span class="dd-badge-used">已猜過</span>' : ""}
+          `;
+
+          btn.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            if (!isGuessed) submitGuess(d);
+          });
+
+          el.drugDropdown.appendChild(btn);
+        });
+
+        el.drugDropdown.classList.add("open");
+      }
+
+      function closeDropdown() {
+        el.drugDropdown.classList.remove("open");
+        state.dropdownIndex = -1;
+      }
+
+      /* =====================================================================
+         11. SHARE GRID & MODALS
+         ===================================================================== */
+      function buildShareText() {
+        const modeTitle = state.mode === "daily" ? `Daily ${state.dateKey}` : "Random";
+        const score = state.status === "won" ? `${state.guesses.length}/${MAX_ATTEMPTS}` : `X/${MAX_ATTEMPTS}`;
+        const hintBadge = state.hintsUsed > 0 ? ` 💡${state.hintsUsed}` : "";
+        const equivMark = state.winType === "equivalent" ? " (等價)" : "";
+        const lines = [`Pharma Decoder [${modeTitle}] ${score}${equivMark}${hintBadge}`];
+
+        for (const g of state.guesses) {
+          const cmp = compareDrug(g, state.target);
+          const s = cmp.system === "locked" ? "🟩" : "🟥";
+          const m = cmp.mechanism === "locked" ? "🟩" : "🟥";
+          const r = cmp.route === "locked" ? "🟩" : "🟥";
+          const h = cmp.hl === "locked" ? "🟩" : (g.hl < state.target.hl ? "⬆️" : "⬇️");
+          lines.push(`${s}${m}${r}${h}`);
+        }
+        return lines.join("\n");
+      }
+
+      function openInsightModal() {
+        const t = state.target;
+        el.insightKicker.className = "modal-kicker " + (state.status === "won" ? "won" : "lost");
+        el.insightKicker.textContent =
+          state.status === "won"
+            ? (state.winType === "equivalent"
+                ? `EQUIVALENT CLEAR // 第 ${state.guesses.length} 次等價通關`
+                : `DECODED // 第 ${state.guesses.length} 次解碼成功`)
+            : "SIGNAL LOST // 本局答案揭曉";
+
+        el.insightDrugName.textContent = t.name;
+        el.insightDrugZh.textContent = t.zh;
+        el.insightBrand.textContent = `常見商品名參考：${t.brand}`;
+        el.insightSystem.textContent = t.system;
+        el.insightMechanism.textContent = t.mechanism;
+        el.insightRoute.textContent = t.route;
+        el.insightHl.textContent = t.hlText;
+        el.insightTagText.textContent = t.tag;
+        el.insightIndications.textContent = t.indications;
+        el.insightDose.textContent = t.dose;
+        el.insightAdr.textContent = t.adr;
+        el.insightPearl.textContent = t.pearl;
+        el.sharePreview.textContent = buildShareText();
+
+        el.insightModal.classList.add("open");
+        el.insightModal.scrollTop = 0;
+        const inner = el.insightModal.querySelector(".modal");
+        if (inner) inner.scrollTop = 0;
+      }
+
+      function openStatsModal() {
+        const s = loadStats();
+        el.statPlayed.textContent = String(s.played);
+        const rate = s.played > 0 ? Math.round((s.won / s.played) * 100) : 0;
+        el.statWinRate.textContent = `${rate}%`;
+        el.statStreak.textContent = String(s.streak);
+        el.statMaxStreak.textContent = String(s.maxStreak);
+
+        const maxVal = Math.max(1, ...(s.dist || []));
+        el.distList.innerHTML = "";
+        for (let i = 0; i < MAX_ATTEMPTS; i++) {
+          const val = (s.dist && s.dist[i]) || 0;
+          const pct = Math.max(8, Math.round((val / maxVal) * 100));
+          const row = document.createElement("div");
+          row.className = "dist-row";
+          row.innerHTML = `
+            <span style="color:var(--text-muted); text-align:right;">${i + 1}</span>
+            <div class="dist-track">
+              <div class="dist-bar ${val > 0 ? "nonzero" : ""}" style="width:${pct}%">${val}</div>
+            </div>
+          `;
+          el.distList.appendChild(row);
+        }
+        el.statsModal.classList.add("open");
+      }
+
+      function closeModal(id) {
+        document.getElementById(id)?.classList.remove("open");
+      }
+
+      /* =====================================================================
+         12. UI HELPERS
+         ===================================================================== */
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove("show"), 2600);
+      }
+
+      function triggerInputShake() {
+        el.drugSearch.classList.remove("shake");
+        void el.drugSearch.offsetWidth;
+        el.drugSearch.classList.add("shake");
+      }
+
+      /* =====================================================================
+         13. EVENT BINDINGS
+         ===================================================================== */
+      el.modeDailyBtn.addEventListener("click", () => {
+        if (state.mode !== "daily") startGame("daily");
+      });
+
+      el.modeRandomBtn.addEventListener("click", () => {
+        if (state.mode !== "random") startGame("random");
+      });
+
+      el.newGameBtn.addEventListener("click", () => startGame("random"));
+      el.inlineNewGameBtn.addEventListener("click", () => startGame("random"));
+      el.modalNewGameBtn.addEventListener("click", () => {
+        closeModal("insightModal");
+        startGame("random");
+      });
+
+      el.reopenInsightBtn.addEventListener("click", openInsightModal);
+      el.helpBtn.addEventListener("click", () => el.helpModal.classList.add("open"));
+      el.statsBtn.addEventListener("click", openStatsModal);
+
+      el.hintLetterBtn.addEventListener("click", useLetterHint);
+      el.hintTagBtn.addEventListener("click", useTagHint);
+      el.giveUpBtn.addEventListener("click", giveUp);
+      el.equivAcceptBtn.addEventListener("click", acceptEquivalentWin);
+
+      el.smartFilterToggle.addEventListener("change", () => {
+        state.smartFilter = el.smartFilterToggle.checked;
+        renderCandidateCount();
+        showToast(state.smartFilter ? "已開啟智慧篩選：自動保留符合線索藥物" : "已關閉智慧篩選：顯示全部藥物");
+        if (document.activeElement === el.drugSearch || el.drugDropdown.classList.contains("open")) {
+          renderDropdown();
+        }
+      });
+
+      el.drugSearch.addEventListener("focus", () => {
+        if (state.status === "playing") renderDropdown();
+      });
+
+      el.drugSearch.addEventListener("input", () => {
+        el.clearSearchBtn.classList.toggle("visible", el.drugSearch.value.length > 0);
+        state.dropdownIndex = 0;
+        renderDropdown();
+      });
+
+      el.clearSearchBtn.addEventListener("click", () => {
+        el.drugSearch.value = "";
+        el.clearSearchBtn.classList.remove("visible");
+        el.drugSearch.focus();
+        renderDropdown();
+      });
+
+      el.drugSearch.addEventListener("keydown", (e) => {
+        const items = getFilteredDropdownDrugs();
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (!el.drugDropdown.classList.contains("open")) renderDropdown();
+          state.dropdownIndex = Math.min(state.dropdownIndex + 1, items.length - 1);
+          renderDropdown();
+          el.drugDropdown.children[state.dropdownIndex]?.scrollIntoView({ block: "nearest" });
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          state.dropdownIndex = Math.max(state.dropdownIndex - 1, 0);
+          renderDropdown();
+          el.drugDropdown.children[state.dropdownIndex]?.scrollIntoView({ block: "nearest" });
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          if (items.length === 0) {
+            triggerInputShake();
+            return;
+          }
+          const exact = items.find(d => d.name.toLowerCase() === el.drugSearch.value.trim().toLowerCase());
+          const targetPick = exact || items[Math.max(0, state.dropdownIndex)] || items[0];
+          submitGuess(targetPick);
+        } else if (e.key === "Escape") {
+          closeDropdown();
+        }
+      });
+
+      el.submitGuessBtn.addEventListener("click", () => {
+        const query = el.drugSearch.value.trim().toLowerCase();
+        if (!query) {
+          el.drugSearch.focus();
+          renderDropdown();
+          return;
+        }
+        const items = getFilteredDropdownDrugs();
+        const exact = items.find(d => d.name.toLowerCase() === query);
+        submitGuess(exact || items[0] || null);
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".search-wrap") && !e.target.closest("#submitGuessBtn")) {
+          closeDropdown();
+        }
+      });
+
+      el.copyShareBtn.addEventListener("click", async () => {
+        const text = buildShareText();
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("已複製解碼戰果方塊！");
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          showToast("已複製解碼戰果方塊！");
+        }
+      });
+
+      // Modal close buttons & backdrop click
+      document.querySelectorAll("[data-close]").forEach(btn => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+        backdrop.addEventListener("click", (e) => {
+          if (e.target === backdrop) backdrop.classList.remove("open");
+        });
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+        }
+      });
+
+      /* =====================================================================
+         14. BOOTSTRAP
+         ===================================================================== */
+      startGame("daily");
+    })();
+  </script>
+</body>
+</html>
